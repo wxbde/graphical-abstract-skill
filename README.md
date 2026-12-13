@@ -42,7 +42,7 @@ layout, and layered SVG / embedded-font PDF / high-DPI PNG exports plus a
 ## Files
 
 - `SKILL.md` — usage, spec schema, workflow, error handling.
-- `scripts/abstractlib.py` — the library (v1.19.0).
+- `scripts/abstractlib.py` — the library (v1.20.0).
 - `scripts/run_case.py` — one-command driver.
 - `references/` — panel layout, biological entity types, causal relation types,
   legend/data encoding, extraction walkthrough, failures-and-lessons.
@@ -70,3 +70,14 @@ Then open `figure1.svg` / `.png` / `.pdf` and read `result.json`.
 - Scientific judgement (which entity is which, whether an arrow is causal)
   remains with the model; this Skill enforces the mechanical contract and
   surfaces every violation as a machine-checkable fail.
+
+## v1.20.0
+
+- `run_case.py` auto-repairs recoverable mechanical gaps before rendering
+  (missing relation `direction`, unknown/miscased `type`, uninherited `source`,
+  placeholder labels) and records each fix in `result.json` `auto_repairs`;
+  only genuine defects still yield `partial`.
+- Structural-element and entity/relation-presence checks are warnings, not hard
+  failures, so a mechanism-only or chart-only abstract is not mis-scored as
+  incomplete. Panel letters `a)`–`d)` are added to multi-panel headers
+  automatically (suppress with `"panel_labels": false`).
