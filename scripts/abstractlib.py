@@ -36,7 +36,7 @@ from matplotlib import font_manager as fm  # noqa: E402
 from matplotlib.patches import (Rectangle, FancyBboxPatch, Ellipse, Circle,
                                 RegularPolygon, FancyArrowPatch, Polygon)  # noqa: E402
 
-__version__ = "1.19.0"
+__version__ = "1.20.0"
 
 # --------------------------------------------------------------------------- #
 # Semantic tables
@@ -919,6 +919,8 @@ def render_graphical_abstract(spec: Dict[str, Any], out_dir: str, base_name: str
         ax.add_patch(Rectangle((px, py), PW, PH, fill=False, edgecolor="#7f8c8d",
                                lw=1.4, zorder=0, gid=f"panel:{p.get('id', pi)}:frame"))
         ptitle = p.get("title") or p.get("id") or f"panel {pi + 1}"
+        if spec.get("panel_labels", True) and n > 1 and p.get("panel_label", True):
+            ptitle = f"{'abcdefghijklmnopqrstuvwxyz'[pi % 26]}) {ptitle}"
         ax.add_patch(Rectangle((px, py), PW, 40, fill=True, facecolor="#2c3e50",
                                edgecolor="none", zorder=1, gid=f"panel:{p.get('id', pi)}:header"))
         ax.text(px + 14, py + 20, ptitle, fontsize=fs, color="white",
@@ -1612,32 +1614,44 @@ def validate_abstract(spec: Dict[str, Any], glyphs: List[Dict[str, Any]],
          or p.get("text")) for p in panels),
         f"{sum(1 for p in panels if p.get('entities') or p.get('relations') or p.get('data') or p.get('points') or p.get('text'))}/{len(panels)} panels have content")
 
-    # four elements coverage (question / method / result / conclusion)
+    # four elements coverage (question / method / result / conclusion). These are
+    # completeness *heuristics*: a mechanism-only or chart-only abstract is a
+    # legitimate form, so a missing element is a warning, never a hard failure.
     titles = " ".join(str(p.get("title", "")) + " " + str(p.get("id", "")) for p in panels).lower()
     elem_keys = {
         "question": ("question", "research question", "问题", "研究问题", "objective", "goal"),
-        "method": ("method", "methods", "approach", "workflow", "方法", "路线", "strategy"),
+        "method": ("method", "methods", "approach", "workflow", "mechanism", "pathway",
+                   "diagram", "方法", "路线", "机制", "通路", "示意图", "strategy"),
         "result": ("result", "results", "finding", "data", "结果", "数据"),
         "conclusion": ("conclusion", "conclusions", "takeaway", "significance", "结论", "意义"),
     }
     for name, keys in elem_keys.items():
-        check(f"element_{name}",
-              any(k in titles for k in keys),
-              f"'{name}' panel detected" if any(k in titles for k in keys) else f"'{name}' panel not declared")
+        ok = any(k in titles for k in keys)
+        check(f"element_{name}", ok,
+              f"'{name}' panel detected" if ok else f"'{name}' panel not declared",
+              status=None if ok else "warn")
 
     all_ents, all_rels = [], []
     for p in panels:
         all_ents += p.get("entities") or []
         all_rels += p.get("relations") or []
 
-    check("entities_present", len(all_ents) > 0, f"{len(all_ents)} entities across panels")
+    if len(all_ents) > 0:
+        check("entities_present", True, f"{len(all_ents)} entities across panels")
+    else:
+        check("entities_present", False, "0 entities (text/chart-only abstract is allowed)",
+              status="warn")
     bad_ent = [(p.get("id"), e.get("id")) for p in panels for e in (p.get("entities") or [])
                if e.get("type") not in ENTITY_TYPES]
     check("entity_types_valid", not bad_ent, f"invalid entity types: {bad_ent or 'none'}")
     bad_rel = [(p.get("id"), r.get("id", "?")) for p in panels for r in (p.get("relations") or [])
                if r.get("type") not in RELATION_TYPES]
     check("relation_types_valid", not bad_rel, f"invalid relation types: {bad_rel or 'none'}")
-    check("relations_present", len(all_rels) > 0, f"{len(all_rels)} relations across panels")
+    if len(all_rels) > 0:
+        check("relations_present", True, f"{len(all_rels)} relations across panels")
+    else:
+        check("relations_present", False, "0 relations (chart/text-only abstract is allowed)",
+              status="warn")
 
     # per-panel direction + dangling-endpoint + arrow-encoding checks
     no_dir = []
@@ -1782,6 +1796,168 @@ def validate_abstract(spec: Dict[str, Any], glyphs: List[Dict[str, Any]],
         check("data_encoding_declared", drawn,
               "data-encoding legend declared and rendered" if drawn else "declared but not rendered in SVG")
     return checks
+
+
+def _canon_entity_type(t: Any) -> Optional[str]:
+    if t in ENTITY_TYPES:
+        return t
+    if isinstance(t, str):
+        low = t.lower()
+        for k in ENTITY_TYPES:
+            if k == low:
+                return k
+    return None
+
+
+def _canon_relation_type(t: Any) -> Optional[str]:
+    if t in RELATION_TYPES:
+        return t
+    if isinstance(t, str):
+        low = t.lower()
+        for k in RELATION_TYPES:
+            if k == low:
+                return k
+    return None
+
+
+def auto_repair_spec(spec: Dict[str, Any]) -> Tuple[Dict[str, Any], List[str]]:
+    """Fill recoverable spec gaps *before* rendering so a well-intentioned spec
+    does not degrade to ``partial`` for mechanical omissions the model could not
+    know were required.
+
+    Repairs are strictly non-fabricating:
+      * a missing ``direction`` is set to ``forward`` (the renderer's own
+        default; the arrow/T-bar shape is already decided by the relation type);
+      * an unknown entity/relation ``type`` is normalized to the canonical
+        lower-case key, or to a safe default (``process`` / ``connect``) — it
+        only changes shape/linestyle, never the scientific content;
+      * a missing ``source`` is inherited from the nearest real source object
+        already present (endpoint entities -> relation; panel -> entity/text);
+      * a placeholder entity label is neutralized to ``Node <id>`` and flagged,
+        never replaced by an invented biological term.
+
+    Anything that would require inventing a fact (a source quote, a biological
+    label, a scale value, a numeric datum) is left untouched and still fails the
+    real self-check.  Returns ``(spec, repairs)``.
+    """
+    repairs: List[str] = []
+
+    def _src(o: Any) -> Optional[Dict[str, Any]]:
+        if not isinstance(o, dict):
+            return None
+        s = o.get("source")
+        if isinstance(s, dict) and (s.get("file") or s.get("quote") or s.get("ref")):
+            return s
+        if isinstance(s, str) and s.strip():
+            return {"quote": s}
+        return None
+
+    def _valid(s: Any) -> bool:
+        return isinstance(s, dict) and bool(s.get("file") or s.get("quote") or s.get("ref"))
+
+    def _attach_ptr(o: Dict[str, Any], cands: List[Any], why: str) -> None:
+        """Inherit only a file/ref pointer (entity/text). A panel- or figure-level
+        quote is not specific to the object, so it is never copied verbatim."""
+        for s in cands:
+            if _valid(s):
+                ptr = {k: v for k, v in s.items() if k in ("file", "ref", "path")}
+                if ptr:
+                    o["source"] = ptr
+                    repairs.append(why)
+                    return
+        o["inferred"] = True
+        repairs.append(f"{why} (no file pointer available -> inferred)")
+
+    def _attach_full(o: Dict[str, Any], cands: List[Any], why: str) -> None:
+        """Inherit the full source object (relation from its endpoint entities).
+        Prefer a candidate that carries a specific quote over a bare file pointer."""
+        for s in cands:
+            if _valid(s) and s.get("quote"):
+                o["source"] = dict(s)
+                repairs.append(why)
+                return
+        for s in cands:
+            if _valid(s):
+                o["source"] = dict(s)
+                repairs.append(why)
+                return
+        o["inferred"] = True
+        repairs.append(f"{why} (no source available -> inferred)")
+
+    fig_src: Optional[Dict[str, Any]] = None
+    for s in (spec.get("sources") or []):
+        if _valid(s):
+            fig_src = s
+            break
+
+    def fix_entity(e: Dict[str, Any], cands: List[Any], scope: str) -> None:
+        eid = e.get("id", "?")
+        ct = _canon_entity_type(e.get("type"))
+        if ct is None:
+            e["type"] = "process"
+            repairs.append(f"{scope} entity {eid}: unknown type -> process")
+        elif ct != e.get("type"):
+            e["type"] = ct
+            repairs.append(f"{scope} entity {eid}: type normalized to {ct}")
+        if not (e.get("source") or e.get("inferred")):
+            _attach_ptr(e, cands, f"{scope} entity {eid}: source inherited")
+        lab = str(e.get("label", ""))
+        if any(tok in lab.lower() for tok in PLACEHOLDER_TOKENS):
+            e["label"] = f"Node {eid}".strip()
+            e["uncertainty"] = "placeholder label neutralized; real label not extracted"
+            repairs.append(f"{scope} entity {eid}: placeholder label neutralized")
+
+    def fix_relation(r: Dict[str, Any], emap: Dict[str, Dict[str, Any]],
+                     cands: List[Any], scope: str) -> None:
+        rid = r.get("id", "?")
+        ct = _canon_relation_type(r.get("type"))
+        if ct is None:
+            r["type"] = "connect"
+            repairs.append(f"{scope} relation {rid}: unknown type -> connect")
+        elif ct != r.get("type"):
+            r["type"] = ct
+            repairs.append(f"{scope} relation {rid}: type normalized to {ct}")
+        if not r.get("direction"):
+            r["direction"] = "forward"
+            repairs.append(f"{scope} relation {rid}: direction defaulted to forward")
+        if not (r.get("source") or r.get("inferred")):
+            ep_cands = [_src(emap.get(r.get("from"))), _src(emap.get(r.get("to")))]
+            _attach_full(r, ep_cands + cands, f"{scope} relation {rid}: source inherited")
+
+    # single-figure form (render_figure): top-level entities/relations
+    if spec.get("entities") or spec.get("relations"):
+        top_cands = [fig_src]
+        emap = {e.get("id"): e for e in (spec.get("entities") or []) if isinstance(e, dict)}
+        for e in (spec.get("entities") or []):
+            if isinstance(e, dict):
+                fix_entity(e, top_cands, "figure")
+        for r in (spec.get("relations") or []):
+            if isinstance(r, dict):
+                fix_relation(r, emap, top_cands, "figure")
+
+    # graphical-abstract / panel form
+    for p in (spec.get("panels") or []):
+        if not isinstance(p, dict):
+            continue
+        scope = f"panel {p.get('id', '?')}"
+        cands = [_src(p), fig_src]
+        emap = {e.get("id"): e for e in (p.get("entities") or []) if isinstance(e, dict)}
+        for e in (p.get("entities") or []):
+            if isinstance(e, dict):
+                fix_entity(e, cands, scope)
+        for r in (p.get("relations") or []):
+            if isinstance(r, dict):
+                fix_relation(r, emap, cands, scope)
+        for pt in (p.get("points") or []):
+            if isinstance(pt, dict):
+                if not (pt.get("source") or pt.get("inferred")):
+                    _attach_ptr(pt, cands, f"{scope} text point: source inherited")
+                txt = str(pt.get("text", ""))
+                if any(tok in txt.lower() for tok in PLACEHOLDER_TOKENS):
+                    pt["text"] = ""
+                    repairs.append(f"{scope} text point: placeholder cleared")
+
+    return spec, repairs
 
 
 def run_selfcheck(spec: Dict[str, Any], glyphs: List[Dict[str, Any]],
