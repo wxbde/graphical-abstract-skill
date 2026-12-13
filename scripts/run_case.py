@@ -157,6 +157,10 @@ def main():
     args = ap.parse_args()
 
     spec = json.load(open(args.spec, encoding="utf-8"))
+    # auto-repair recoverable mechanical gaps (missing direction, unknown type,
+    # uninherited source, placeholder label) before rendering; the repairs are
+    # recorded in result.json so the reviewer sees exactly what was fixed.
+    spec, auto_repairs = fl.auto_repair_spec(spec)
     case_id = args.case_id or spec.get("case_id") or "unknown"
     os.makedirs(args.out, exist_ok=True)
 
@@ -247,6 +251,7 @@ def main():
         },
         "checkpoints": checkpoints,
         "tool_version": getattr(fl, "__version__", "unknown"),
+        "auto_repairs": auto_repairs,
         "changes": spec.get("changes", []),
         "auto_changes": _diff_specs(prev_spec, spec) if prev_spec is not None else [],
         "uncertainty": spec.get("uncertainty", ""),
