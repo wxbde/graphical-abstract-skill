@@ -1,0 +1,39 @@
+{
+  "figure_type": "graphical_abstract",
+  "title": "Ligand L protects cells through the R-K cascade",
+  "case_id": "demo-signaling",
+  "panels": [
+    {"id": "question", "title": "Question", "kind": "text",
+     "points": ["Does ligand L activate receptor R to protect cells from apoptosis?",
+                "Which downstream kinase mediates the effect?"],
+     "source": {"file": "methods.txt", "quote": "we asked whether L-R signaling protects cells"}},
+    {"id": "method", "title": "Method", "kind": "diagram",
+     "entities": [
+       {"id": "L", "label": "Ligand L", "type": "ligand",
+        "source": {"file": "methods.txt", "quote": "cells were treated with ligand L"}},
+       {"id": "R", "label": "Receptor R", "type": "receptor",
+        "source": {"file": "methods.txt", "quote": "surface receptor R"}},
+       {"id": "K", "label": "Kinase K", "type": "protein",
+        "source": {"file": "methods.txt", "quote": "downstream kinase K"}},
+       {"id": "S", "label": "Survival", "type": "phenotype",
+        "source": {"file": "methods.txt", "quote": "cell survival"}}
+     ],
+     "relations": [
+       {"id": "b1", "from": "L", "to": "R", "type": "binding", "direction": "forward",
+        "source": {"file": "methods.txt", "quote": "L binds R"}},
+       {"id": "a1", "from": "R", "to": "K", "type": "activation", "direction": "forward",
+        "source": {"file": "methods.txt", "quote": "R activates K"}},
+       {"id": "a2", "from": "K", "to": "S", "type": "activation", "direction": "forward",
+        "source": {"file": "methods.txt", "quote": "K promotes survival"}}
+     ]},
+    {"id": "result", "title": "Result", "kind": "chart",
+     "data": {"rows": [["genotype", "viability"], ["WT", 90], ["K-KO", 40]]},
+     "x": {"column": "genotype", "label": "Genotype"},
+     "y": {"column": "viability", "label": "Viability", "unit": "%"},
+     "source": {"file": "results.csv", "quote": "viability WT 90%, K-KO 40%"}},
+    {"id": "conclusion", "title": "Conclusion", "kind": "text",
+     "points": ["L-R-K signaling is required for survival."],
+     "source": {"file": "discussion.txt", "quote": "the L-R-K cascade is required for survival"}}
+  ],
+  "sources": [{"path": "methods.txt", "role": "primary"}]
+}
