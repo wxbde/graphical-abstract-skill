@@ -1,0 +1,21 @@
+{
+  "rubric": "16-point self-check rubric (graphical abstract / figure)",
+  "points": [
+    {"id": 1, "item": "Every node has a declared type", "machine_check": "entity_types_valid"},
+    {"id": 2, "item": "Part ids and labels match the source exactly", "machine_check": "entity_types_valid", "judgement": true},
+    {"id": 3, "item": "Every node carries a source or explicit inferred", "machine_check": "entities_have_source"},
+    {"id": 4, "item": "Every edge has type + direction + source (or inferred)", "machine_check": "relations_have_source, relations_have_direction"},
+    {"id": 5, "item": "Connect/flow/split/merge/recycle/sequence/dependency are distinct", "machine_check": "relation_types_valid, arrow_matches_relation"},
+    {"id": 6, "item": "Both endpoints resolve to declared node ids", "machine_check": "relations_resolve_entities"},
+    {"id": 7, "item": "Material path source -> destination, no reversed arrow", "machine_check": "relations_have_direction", "judgement": true},
+    {"id": 8, "item": "Step numbers match text order (flowchart)", "machine_check": "steps_numbered"},
+    {"id": 9, "item": "Stages ordered chronologically (roadmap)", "machine_check": "relations_present", "judgement": true},
+    {"id": 10, "item": "Legend lists every edge type and node shape used", "machine_check": "legend_present"},
+    {"id": 11, "item": "Any color/size/width encoding has a legend mapping", "machine_check": "data_encoding_declared"},
+    {"id": 12, "item": "Numbers on the figure trace to a source value", "machine_check": "glyphs_have_source_value, bar_heights_match_source"},
+    {"id": 13, "item": "SVG delivered with editable <text>", "machine_check": "svg_has_text"},
+    {"id": 14, "item": "PDF (embedded fonts) and PNG (>=300 dpi) non-blank", "machine_check": "pdf_non_trivial, png_not_blank"},
+    {"id": 15, "item": "Source-preserving edit: change one label and re-export", "machine_check": "edit-and-rerun cycle", "judgement": true},
+    {"id": 16, "item": "result.json complete with honest status/uncertainty/limitations", "machine_check": "result schema fields", "judgement": true}
+  ]
+}
