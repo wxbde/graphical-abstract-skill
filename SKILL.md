@@ -54,9 +54,14 @@ SVG rather than a flat bitmap.
    (Replace `CASE` with the `case_id` from step 1; it is echoed into
    `result.json`.)
 
-3. Read the printed verification. Any `fail` is a real defect (missing source,
-   invalid type, dangling edge, blank preview) — fix the spec and re-run. The
-   exact spec is saved as `figure1_spec.json` for verbatim re-runs.
+3. Read the printed verification. Before rendering, the driver **auto-repairs**
+   recoverable mechanical gaps — a missing relation `direction` (→ `forward`),
+   an unknown or miscased entity/relation `type`, an uninherited `source`, a
+   placeholder label — and lists each fix in `result.json` under
+   `auto_repairs`. It never invents a fact (a quote, a label, a scale value, a
+   number). Only a remaining `fail` is a real defect (dangling edge, blank
+   preview, value/source mismatch) — fix the spec and re-run. The exact spec is
+   saved as `figure1_spec.json` for verbatim re-runs.
 
 This produces `figure1.svg` (editable) + `.pdf` + `.png` + `figure1_glyph_map.json`
 + `result.json` (case_id, status, six checkpoints, sources, source_versions,
@@ -115,9 +120,15 @@ Panel rules:
   "line"` for a time series / dose-response (points + connecting line).
 - A `diagram` panel node label should be **short (≤ ~24 chars)**; put the long
   enumeration (gene lists, conditions) in `source.quote`, not in the label.
-- The four reading-order elements must be declared so they are checkable: use
+- The four reading-order elements should be declared so they are checkable: use
   titles/keywords `question`/`method`/`result`/`conclusion` (or 问题/方法/结果/
-  结论). Missing an element is reported as a fail.
+  结论; a `mechanism`/`pathway`/`diagram` title counts as `method`). A missing
+  element is a **warning**, not a failure — a mechanism-only or chart-only
+  abstract is a legitimate form, but prefer the full four when the material
+  supports them.
+- Multi-panel abstracts get panel letters `a)` `b)` `c)` … added to the header
+  automatically; set `"panel_labels": false` (spec) or `"panel_label": false`
+  (panel) to suppress them.
 - Explicit `x`/`y` on an entity overrides the auto-layout for precise placement.
 - A **spatial** panel (cell / tissue / organelle at a physical scale) may carry
   `"scale": {"value": 50, "unit": "µm"}` to draw a scale bar; the self-check
@@ -125,7 +136,9 @@ Panel rules:
   physical scale and should omit it.
 - **Conditions on the figure**: units, doses, time points and cell lines belong
   on the axis label or in the panel title (e.g. "Result (G1 arrest)"), not
-  hidden only in the source quote.
+  hidden only in the source quote. Every chart must declare `y.unit` (or
+  `y.dimensionless: true` when the quantity is a count/ratio) — the check
+  `y_unit_or_declared` fails otherwise.
 
 ### Entity types (shape = visual grammar)
 
@@ -150,8 +163,10 @@ Panel rules:
 | regulation / localization / signal | arrow | dashed / dotted | modulates, localizes, signals |
 | flow / sequence / dependency / split / merge / recycle / waste_out / branch / loop / connect / unknown | arrow | (reuse) | apparatus/roadmap relations |
 
-`direction` ∈ `forward` / `backward` / `bidirectional`. An `inferred` or
-`uncertain` relation (with `evidence`) is drawn dashed and recorded as such.
+`direction` ∈ `forward` / `backward` / `bidirectional`; it is **optional** and
+defaults to `forward` (auto-filled). An `inferred` or `uncertain` relation (with
+`evidence`) is drawn dashed and recorded as such. Entity/relation `type` is
+matched case-insensitively, so `Protein` == `protein`.
 
 ### Data encoding + legend
 
