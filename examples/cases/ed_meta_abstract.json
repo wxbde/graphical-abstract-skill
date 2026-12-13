@@ -1,0 +1,129 @@
+{
+  "figure_type": "graphical_abstract",
+  "title": "Global prevalence of eating disorders in children and young people",
+  "source_material": "Faria et al., Eur Child Adolesc Psychiatry (2026) 35:1093, s00787-025-02933-0 — a real meta-analysis extracted end-to-end with pdftotext",
+  "panels": [
+    {
+      "id": "question",
+      "title": "Question",
+      "kind": "text",
+      "points": [
+        "What is the worldwide pooled prevalence of eating disorders (EDs) in children and young people (CYP)?"
+      ],
+      "source": {
+        "file": "s00787-025-02933-0.pdf",
+        "quote": "We conducted a meta-analysis to estimate the worldwide pooled prevalence of EDs in CYP at a population level."
+      }
+    },
+    {
+      "id": "method",
+      "title": "Method",
+      "kind": "diagram",
+      "entities": [
+        {
+          "id": "search",
+          "label": "Search (MEDLINE, EMBASE, PsycINFO, LILACS)",
+          "type": "process",
+          "source": {
+            "file": "s00787-025-02933-0.pdf",
+            "quote": "We searched MEDLINE, EMBASE, PsycINFO and LILACS for all English-language studies"
+          }
+        },
+        {
+          "id": "studies",
+          "label": "16 studies / 77,714 CYP / 12 countries",
+          "type": "sample",
+          "source": {
+            "file": "s00787-025-02933-0.pdf",
+            "quote": "Sixteen studies including 77,714 children and young people from 12 countries met eligibility criteria"
+          }
+        },
+        {
+          "id": "ma",
+          "label": "Random-effects meta-analysis",
+          "type": "process",
+          "source": {
+            "file": "s00787-025-02933-0.pdf",
+            "quote": "We used a random-effects model for the meta-analysis"
+          }
+        },
+        {
+          "id": "prev",
+          "label": "Prevalence",
+          "type": "phenotype",
+          "source": {
+            "file": "s00787-025-02933-0.pdf",
+            "quote": "The global point prevalence for any ED was 5.23%"
+          }
+        }
+      ],
+      "relations": [
+        {
+          "id": "r1",
+          "from": "search",
+          "to": "studies",
+          "type": "sequence",
+          "direction": "forward",
+          "source": {
+            "file": "s00787-025-02933-0.pdf",
+            "quote": "studies reporting population level ED prevalence data"
+          }
+        },
+        {
+          "id": "r2",
+          "from": "studies",
+          "to": "ma",
+          "type": "flow",
+          "direction": "forward",
+          "source": {
+            "file": "s00787-025-02933-0.pdf",
+            "quote": "twelve studies with 56,758 participants provided data suitable for inclusion in the meta-analysis"
+          }
+        },
+        {
+          "id": "r3",
+          "from": "ma",
+          "to": "prev",
+          "type": "transformation",
+          "direction": "forward",
+          "source": {
+            "file": "s00787-025-02933-0.pdf",
+            "quote": "The global point prevalence for any ED was 5.23%"
+          }
+        }
+      ]
+    },
+    {
+      "id": "result",
+      "title": "Result (pooled prevalence)",
+      "kind": "chart",
+      "data": {
+        "rows": [
+          ["group", "prevalence"],
+          ["Any ED", 5.23],
+          ["OSFED", 4.88],
+          ["Girls", 5.25],
+          ["Boys", 3.97]
+        ]
+      },
+      "x": { "column": "group", "label": "Group" },
+      "y": { "column": "prevalence", "label": "Point prevalence", "unit": "%" },
+      "source": {
+        "file": "s00787-025-02933-0.pdf",
+        "quote": "global point prevalence for any ED was 5.23% (95% CI 0.41 to 10.05); OSFED 4.88% (95% CI 1.46 to 8.30); girls 5.25%; boys 3.97%"
+      }
+    },
+    {
+      "id": "conclusion",
+      "title": "Conclusion",
+      "kind": "text",
+      "points": [
+        "~1 in 20 CYP have an ED; urgent need to expand services and early identification."
+      ],
+      "source": {
+        "file": "s00787-025-02933-0.pdf",
+        "quote": "urgent need to expand service provision as well as to evaluate and develop strategies for early ED identification, given a global prevalence of 1 in 20"
+      }
+    }
+  ]
+}
