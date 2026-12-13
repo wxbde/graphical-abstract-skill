@@ -1,0 +1,8 @@
+{
+  "font": {"family": "sans-serif", "size": 10},
+  "entity": {"width": 200, "height": 56, "rx": 10},
+  "line": {"width": 2.0},
+  "figure": {"dpi": 300, "transparent": false},
+  "legend": {"show": true},
+  "save": {"svg_fonttype": "none", "pdf_fonttype": 42}
+}
