@@ -1,0 +1,57 @@
+{
+  "figure_type": "graphical_abstract",
+  "title": "Inhibition of Jak-Stat suppresses ATL cell growth",
+  "case_id": "golden-jakstat",
+  "panels": [
+    {"id": "question", "title": "Question", "kind": "text",
+     "points": [
+       "Does constitutive Jak-Stat activation drive proliferation and survival of ATL cells?",
+       "Can inhibiting the pathway kill HTLV-1-infected T-cells?"
+     ],
+     "source": {"file": "PMC1483830", "quote": "determine whether activation of Jak-Stat pathway is responsible for the proliferation and survival of ATL cells, and to explore mechanisms by which inhibition of Jak-Stat pathway kills ATL cells"}},
+    {"id": "method", "title": "Method", "kind": "diagram",
+     "entities": [
+       {"id": "htlv", "label": "HTLV-1", "type": "molecule",
+        "source": {"file": "PMC1483830", "quote": "HTLV-1, the etiologic agent for adult T-cell leukemia"}},
+       {"id": "jak", "label": "Jak1/2/3", "type": "protein",
+        "source": {"file": "PMC1483830", "quote": "constitutive phosphorylation of Jak proteins"}},
+       {"id": "stat", "label": "Stat3 / Stat5", "type": "protein",
+        "source": {"file": "PMC1483830", "quote": "Constitutive activation of Stat3 and Stat5 was observed"}},
+       {"id": "genes", "label": "target genes", "type": "gene",
+        "source": {"file": "PMC1483830", "quote": "altering the expression of cyclin D2, Cdk4, p53, p21, Pim-1 and c-Myc ... reduced expression of c-IAP2, XIAP, survivin and Bcl-2"}},
+       {"id": "prolif", "label": "Proliferation", "type": "phenotype",
+        "source": {"file": "PMC1483830", "quote": "responsible for the proliferation of ATL cells"}},
+       {"id": "surv", "label": "Survival", "type": "phenotype",
+        "source": {"file": "PMC1483830", "quote": "responsible for the survival of ATL cells"}},
+       {"id": "ag490", "label": "AG490", "type": "molecule",
+        "source": {"file": "PMC1483830", "quote": "AG490, a Jak-specific inhibitor"}}
+     ],
+     "relations": [
+       {"id": "r1", "from": "htlv", "to": "jak", "type": "activation", "direction": "forward",
+        "source": {"file": "PMC1483830", "quote": "activation of Stat3 and Stat5 was mediated by the constitutive phosphorylation of Jak proteins"}},
+       {"id": "r2", "from": "jak", "to": "stat", "type": "activation", "direction": "forward",
+        "source": {"file": "PMC1483830", "quote": "Jak proteins transduce signals by phosphorylating Stat proteins"}},
+       {"id": "r3", "from": "stat", "to": "genes", "type": "activation", "direction": "forward",
+        "source": {"file": "PMC1483830", "quote": "translocate to the nucleus to activate the expression of genes necessary for cell proliferation"}},
+       {"id": "r4", "from": "genes", "to": "prolif", "type": "activation", "direction": "forward",
+        "source": {"file": "PMC1483830", "quote": "cyclin D2, Cdk4 regulate the G1-S transition"}},
+       {"id": "r5", "from": "genes", "to": "surv", "type": "activation", "direction": "forward",
+        "source": {"file": "PMC1483830", "quote": "apoptosis mediated by the reduced expression of c-IAP2, XIAP, survivin and Bcl-2"}},
+       {"id": "r6", "from": "ag490", "to": "jak", "type": "inhibition", "direction": "forward",
+        "source": {"file": "PMC1483830", "quote": "AG490 reduced constitutive phosphorylation through inhibition of Jak kinases"}}
+     ]},
+    {"id": "result", "title": "Result (G1 arrest)", "kind": "chart",
+     "data": {"rows": [["line", "G1"], ["MT-2", 72], ["HUT-102", 83], ["ED-40515(-)", 44]]},
+     "x": {"column": "line", "label": "Cell line"},
+     "y": {"column": "G1", "label": "G1 phase with AG490", "unit": "%"},
+     "source": {"file": "PMC1483830", "quote": "increased proportion of cells in G1 phase [MT-2: from 52% to 72%; HUT-102: from 51% to 83%; ED-40515(-): from 35% to 44%]"}},
+    {"id": "conclusion", "title": "Conclusion", "kind": "text",
+     "points": [
+       "Jak-Stat activation is responsible for ATL proliferation and survival.",
+       "Inhibiting Jak-Stat (AG490) is a new approach for ATL treatment; normal PBMCs are spared."
+     ],
+     "source": {"file": "PMC1483830", "quote": "activation of Jak-Stat pathway is responsible for the proliferation and survival of ATL cells. Inhibition of this pathway may provide a new approach for the treatment of ATL"}}
+  ],
+  "sources": [{"path": "PMC1483830", "role": "primary",
+               "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC1483830/"}]
+}
