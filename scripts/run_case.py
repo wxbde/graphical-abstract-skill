@@ -157,12 +157,35 @@ def main():
     args = ap.parse_args()
 
     spec = json.load(open(args.spec, encoding="utf-8"))
+    case_id = args.case_id or spec.get("case_id") or "unknown"
+    os.makedirs(args.out, exist_ok=True)
+
+    # pre-flight structural validation: fail with a named reason, not a crash
+    ok, spec_errors = fl.validate_spec(spec)
+    if not ok:
+        result = {
+            "case_id": case_id, "status": "failed",
+            "uncertainty": ["spec 结构错误"] + spec_errors,
+            "limitations": ["validate_spec: " + "; ".join(spec_errors)],
+            "tool_version": getattr(fl, "__version__", "unknown"),
+        }
+        fl.write_result(result, os.path.join(args.out, "result.json"))
+        print(json.dumps({"status": "failed", "case_id": case_id,
+                          "fails": spec_errors}, ensure_ascii=False, indent=2))
+        sys.exit(1)
+
     # auto-repair recoverable mechanical gaps (missing direction, unknown type,
     # uninherited source, placeholder label) before rendering; the repairs are
     # recorded in result.json so the reviewer sees exactly what was fixed.
     spec, auto_repairs = fl.auto_repair_spec(spec)
-    case_id = args.case_id or spec.get("case_id") or "unknown"
-    os.makedirs(args.out, exist_ok=True)
+
+    # pre-render lint: actionable warnings for common extraction mistakes, so the
+    # Agent can fix them in one pass instead of discovering them post-render.
+    spec_lint = fl.lint_spec(spec)
+    if spec_lint:
+        print("[spec_lint]")
+        for w in spec_lint:
+            print("  -", w)
 
     spec_save = os.path.join(args.out, f"{args.name}_spec.json")
     prev_spec = None
@@ -196,6 +219,21 @@ def main():
         limitations.append(f"{type(exc).__name__}: {exc}")
         all_checks.append({"name": "run", "status": "fail", "detail": str(exc)})
 
+    # structural plan (① single-page reading order) + three-way provenance (②).
+    # Both are derived from the *spec + glyphs*, never from a canned answer, so
+    # they work on any material. Problems (missing role, cross-panel entity) are
+    # surfaced as limitations instead of a silent pass.
+    panel_plan, plan_problems = fl.build_panel_plan(spec)
+    limitations.extend(plan_problems)
+    provenance = fl.build_provenance(spec, all_glyphs, _collect_source_versions(spec))
+    encoding_map = fl.build_encoding_map(spec)
+    try:
+        fl.write_result(panel_plan, os.path.join(args.out, "panel_plan.json"))
+        fl.write_result(provenance, os.path.join(args.out, "provenance.json"))
+        fl.write_result(encoding_map, os.path.join(args.out, "encoding_map.json"))
+    except Exception as exc:
+        limitations.append(f"could not write panel_plan/provenance/encoding_map: {exc}")
+
     fails = [c for c in all_checks if c.get("status") == "fail"]
     if fails and status == "success":
         status = "partial"
@@ -227,8 +265,13 @@ def main():
     # rubric: from the spec, or from a bundled rubric file, machine-checked
     rubric = spec.get("rubric")
     if rubric is None and spec.get("rubric_path"):
+        rp = spec["rubric_path"]
+        # resolve relative paths against the Skill dir (portable across cwd)
+        if not os.path.isabs(rp):
+            cand = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), rp)
+            rp = cand if os.path.exists(cand) else rp
         try:
-            rubric = fl.load_rubric(spec["rubric_path"])
+            rubric = fl.load_rubric(rp)
         except Exception as exc:
             rubric = []
             limitations.append(f"rubric_path unreadable: {exc}")
@@ -252,10 +295,15 @@ def main():
         "checkpoints": checkpoints,
         "tool_version": getattr(fl, "__version__", "unknown"),
         "auto_repairs": auto_repairs,
+        "spec_lint": spec_lint,
         "changes": spec.get("changes", []),
         "auto_changes": _diff_specs(prev_spec, spec) if prev_spec is not None else [],
         "uncertainty": spec.get("uncertainty", ""),
         "limitations": limitations,
+        "partial": status == "partial",
+        "panel_plan": panel_plan,
+        "provenance": provenance,
+        "encoding_map": encoding_map,
     }
     # carry the case's original output_contract fields through, and echo the
     # contract itself so a reviewer can see every required field was addressed.

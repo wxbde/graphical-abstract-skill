@@ -1,0 +1,13 @@
+{
+  "figure_type": "chart",
+  "title": "Drug reduces viability with dose-dependent uncertainty",
+  "case_id": "chart-error-sig",
+  "chart_type": "bar",
+  "data": {"rows": [["dose", "viability"], ["0 µM", 100], ["1 µM", 78], ["10 µM", 52], ["100 µM", 24]]},
+  "x": {"column": "dose", "label": "Dose"},
+  "y": {"column": "viability", "label": "Viability", "unit": "%"},
+  "error": {"column": "SD", "kind": "SD"},
+  "significance": [{"between": ["0 µM", "100 µM"], "label": "**", "p": 0.001}],
+  "legend": {"data_encoding": [{"channel": "length", "field": "viability", "unit": "%", "note": "bar height encodes viability"}]},
+  "sources": [{"path": "demo-chart.csv", "role": "data"}]
+}

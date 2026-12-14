@@ -1,0 +1,28 @@
+{
+  "figure_type": "graphical_abstract",
+  "title": "",
+  "case_id": "",
+  "panels": [
+    {"id": "question", "title": "Question", "kind": "text",
+     "points": [""],
+     "source": {"file": "", "quote": ""}},
+    {"id": "method", "title": "Method", "kind": "diagram",
+     "entities": [
+       {"id": "", "label": "", "type": "protein",
+        "source": {"file": "", "quote": ""}}
+     ],
+     "relations": [
+       {"id": "r1", "from": "", "to": "", "type": "activation", "direction": "forward",
+        "source": {"file": "", "quote": ""}}
+     ]},
+    {"id": "result", "title": "Result", "kind": "chart",
+     "data": {"rows": [["group", "value"], ["A", 0]]},
+     "x": {"column": "group", "label": "Group"},
+     "y": {"column": "value", "label": "Value", "unit": "%"},
+     "source": {"file": "", "quote": ""}},
+    {"id": "conclusion", "title": "Conclusion", "kind": "text",
+     "points": [""],
+     "source": {"file": "", "quote": ""}}
+  ],
+  "sources": [{"path": "", "role": "primary"}]
+}

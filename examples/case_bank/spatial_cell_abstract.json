@@ -1,0 +1,41 @@
+{
+  "figure_type": "graphical_abstract",
+  "title": "Virus enters the cell and inhibits the host gene",
+  "case_id": "spatial-cell",
+  "panels": [
+    {"id": "problem", "title": "Question", "kind": "text",
+     "points": ["How does the virus reach the nucleus to suppress the host gene?"],
+     "source": {"file": "demo-spatial", "quote": "determine how the viral particle reaches the nucleus"}},
+    {"id": "method", "title": "Method (spatial route)", "kind": "diagram",
+     "scale": {"value": 10, "unit": "µm"},
+     "entities": [
+       {"id": "virus", "label": "virus", "type": "molecule",
+        "source": {"file": "demo-spatial", "quote": "the viral particle"}},
+       {"id": "recept", "label": "receptor", "type": "receptor",
+        "source": {"file": "demo-spatial", "quote": "cell-surface receptor"}},
+       {"id": "cytosol", "label": "cytosol", "type": "cell",
+        "source": {"file": "demo-spatial", "quote": "enters the cytosol"}},
+       {"id": "nucleus", "label": "nucleus", "type": "organelle",
+        "source": {"file": "demo-spatial", "quote": "translocates to the nucleus"}},
+       {"id": "gene", "label": "host gene", "type": "gene",
+        "source": {"file": "demo-spatial", "quote": "host gene is suppressed"}}
+     ],
+     "relations": [
+       {"id": "r1", "from": "virus", "to": "recept", "type": "binding", "direction": "forward",
+        "source": {"file": "demo-spatial", "quote": "virus binds the receptor"}},
+       {"id": "r2", "from": "recept", "to": "cytosol", "type": "transport", "direction": "forward",
+        "source": {"file": "demo-spatial", "quote": "receptor-mediated entry into the cytosol"}},
+       {"id": "r3", "from": "cytosol", "to": "nucleus", "type": "localization", "direction": "forward",
+        "source": {"file": "demo-spatial", "quote": "translocates to the nucleus"}},
+       {"id": "r4", "from": "nucleus", "to": "gene", "type": "inhibition", "direction": "forward",
+        "source": {"file": "demo-spatial", "quote": "suppresses the host gene"}}
+     ]},
+    {"id": "result", "title": "Result (gene level)", "kind": "text",
+     "points": ["Host gene mRNA falls to 30% of control by 24 h."],
+     "source": {"file": "demo-spatial", "quote": "mRNA reduced to 30% of control"}},
+    {"id": "conclusion", "title": "Conclusion", "kind": "text",
+     "points": ["The virus reaches the nucleus and suppresses the host gene."],
+     "source": {"file": "demo-spatial", "quote": "viral suppression of the host gene"}}
+  ],
+  "sources": [{"path": "demo-spatial", "role": "primary"}]
+}

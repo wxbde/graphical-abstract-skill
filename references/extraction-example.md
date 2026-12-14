@@ -65,3 +65,24 @@ with the before value (51) kept in the quote so it is not lost:
   node; the passage does not say the latter, so do not draw it.
 - Do not reverse AG490 ⊣ Jak to Jak → AG490 to make the layout neater; direction
   is science.
+
+## Step 6 — the ten most common extraction mistakes (and their fix)
+
+`run_case.py` prints a `[spec_lint]` block before rendering; fix every line there
+in one pass, then re-run. The linter covers these, in order of frequency:
+
+| # | lint message | cause | fix |
+|---|---|---|---|
+| 1 | `entity X 的 label 为空/占位` | placeholder left from the skeleton | put the real node name from the material |
+| 2 | `关系 r1 的 from/to 不是任何实体 id` | id spelled differently in `entities` and `relations` | reuse the exact entity `id` string |
+| 3 | `实体 X 缺 source.quote` | no verbatim quote copied | paste the exact sentence the node came from |
+| 4 | `entity X 的 type 不在类型表` | guessed a type name | pick from `references/biological-entities.md` |
+| 5 | `panel 'result' 图表数据为空/全零` | numbers not transcribed | copy the measured values; if none, use a text panel |
+| 6 | `关系 r1 缺 type` | forgot the arrow kind | activation / inhibition / translocation / binding / conversion |
+| 7 | `缺 title` | skeleton title left blank | one-sentence figure title |
+| 8 | `没有抽取到任何实体` | method panel left as text | list every molecule/cell/phenotype as a node |
+| 9 | `panel 'x' 文本面板无 points` | a text panel with nothing in it | write the question/conclusion in full sentences |
+| 10 | `spec 顶层必须是 JSON 对象` | wrote a list or prose | the spec is one JSON object |
+
+After the linter is clean, `result.json` still runs the 35 full checks; a
+remaining `fail` there is a real defect, not a lint warning.

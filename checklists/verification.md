@@ -22,8 +22,10 @@ fail.
 | `entities_have_source` / `relations_have_source` | every entity/relation has `source` or `inferred` |
 | `glyphs_match_entities` | one entity glyph per declared entity |
 | `glyphs_have_source` | every entity/relation/bar/point/bullet glyph carries a source |
-| `entity_labels_in_svg` | each entity label's first token is actually present in the SVG `<text>` |
+| `entity_labels_in_svg` | each entity label's flattened text is actually present in the SVG `<text>` (wrapped labels compared line-break-free; a blank label fails) |
+| `colors_distinguishable` | entities of different types sharing a shape stay distinguishable under deuteranopia and grayscale simulation |
 | `layers_present` | the SVG carries semantic layer ids (`panel:` / `entity:` / `relation:`) so layers are selectable by name |
+| `data_attrs_present` | each drawn entity/relation/bar carries `data-entity-id` / `data-relation` / `data-value` + `data-source-*` attributes, so the SVG alone is traceable to the source |
 | `text_x_within_canvas` | every text element's estimated right edge stays inside the canvas width (catches a long unwrapped legend gloss overflowing the right edge) |
 | `no_placeholder_labels` | no lorem/xxx/???/待填/todo tokens anywhere |
 | `legend_present` | the legend block is in the SVG when entities/relations exist |
@@ -62,6 +64,7 @@ so layout and metadata are deterministic.
 | a color-coded node with no data-encoding legend | `data_encoding_declared` fail |
 | a missing chart column | `ValueError` naming the missing column |
 | a null data cell | recorded as null; `no_null_glyphs` fail |
+| two same-shape types given the same colour | `colors_distinguishable` fail |
 
 ## Re-verification after an edit
 

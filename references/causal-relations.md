@@ -26,6 +26,10 @@ Also available (apparatus / roadmap reuse): `flow`, `sequence`, `dependency`,
 - `forward` — from the `from` entity to the `to` entity.
 - `backward` — arrow points from `to` back to `from`.
 - `bidirectional` — double arrowhead.
+- `unknown` — the material does not state an orientation; draw a neutral line
+  (dashed, no one-way arrowhead) and flag it for review. Leave `direction` out
+  rather than guessing `forward`: the driver auto-fills `unknown`, never a
+  fabricated causal direction.
 
 ## Evidence
 

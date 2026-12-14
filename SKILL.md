@@ -28,7 +28,11 @@ SVG rather than a flat bitmap.
 
 1. Read `/input/case.json`, `task.md`, and the actual material. Take `case_id`
    from case.json and copy its `output_contract` (if any) into the spec so the
-   result echoes every required field. **Route by the material**, then extract:
+   result echoes every required field. **Get the text out of a PDF first** —
+   `python /skills/weekly-skill/scripts/extract_text.py --input /input/paper.pdf --out /app/work/paper.txt`
+   (uses `pdftotext`; CSV/XLSX stay tabular for the chart route). Start from the
+   skeleton `templates/spec_skeleton.json` and fill it. **Route by the
+   material**, then extract:
 
    | material looks like | figure_type |
    |---|---|
@@ -45,7 +49,19 @@ SVG rather than a flat bitmap.
    `"inputs": {"case": "/input/case.json", "material": "/input/paper.pdf"}`,
    and list source files in `"sources"`. Write `spec.json`.
 
-2. Render and verify in one command:
+2. Render and verify in one command. **When `/input/case.json` carries an
+   `output_contract` (the platform's fixed cases), use `harbor_run.py`**, which
+   probes case.json for `case_id` + `output_contract` + source material, runs the
+   renderer, and fills every contract field with the real artifact path and a
+   `present`/`missing` status (fields flattened to the top level of
+   `result.json`):
+
+   ```bash
+   python /skills/weekly-skill/scripts/harbor_run.py \
+       --case-json /input/case.json --spec spec.json --out-dir /app/output
+   ```
+
+   Otherwise (no output_contract), the plain driver suffices:
 
    ```bash
    python /skills/weekly-skill/scripts/run_case.py --spec spec.json --out /app/output --name figure1 --case-id CASE
@@ -54,18 +70,28 @@ SVG rather than a flat bitmap.
    (Replace `CASE` with the `case_id` from step 1; it is echoed into
    `result.json`.)
 
-3. Read the printed verification. Before rendering, the driver **auto-repairs**
-   recoverable mechanical gaps — a missing relation `direction` (→ `forward`),
-   an unknown or miscased entity/relation `type`, an uninherited `source`, a
-   placeholder label — and lists each fix in `result.json` under
-   `auto_repairs`. It never invents a fact (a quote, a label, a scale value, a
-   number). Only a remaining `fail` is a real defect (dangling edge, blank
+3. Read the printed verification. First the driver prints a `[spec_lint]`
+   block — **actionable extraction warnings** (dangling edge, empty label/quote,
+   empty data, placeholder text); fix every line there in one pass and re-run.
+   Before rendering it also **auto-repairs** recoverable mechanical gaps — a
+   missing relation `direction` (→ `unknown`, drawn as a neutral line with no
+   one-way arrowhead), an unknown or miscased entity/relation `type`, an
+   uninherited `source`, a placeholder label — and lists each fix in `result.json`
+   under `auto_repairs`. It never invents a fact (a quote, a label, a scale value,
+   a number). Only a remaining `fail` is a real defect (dangling edge, blank
    preview, value/source mismatch) — fix the spec and re-run. The exact spec is
-   saved as `figure1_spec.json` for verbatim re-runs.
+   saved as `figure1_spec.json` for verbatim re-runs. `references/extraction-example.md`
+   has the ten most common mistakes and their fixes.
 
 This produces `figure1.svg` (editable) + `.pdf` + `.png` + `figure1_glyph_map.json`
 + `result.json` (case_id, status, six checkpoints, sources, source_versions,
-verification, changes, uncertainty).
+verification, changes, uncertainty, `partial` flag) plus three derived
+traceability artefacts: `panel_plan.json` (reading-order roles, `must_show`),
+`provenance.json` (entity/relation/value → source quote + file sha256), and
+`encoding_map.json` (field → visual channel → unit → legend id). The SVG is also
+self-describing: every drawn glyph carries `data-entity-id` / `data-relation` /
+`data-value` plus `data-source-file` / `data-source-quote` / `data-source-sha256`,
+so the figure alone traces to the material without opening the JSON sidecars.
 
 ## Spec schema
 
@@ -123,9 +149,10 @@ Panel rules:
 - The four reading-order elements should be declared so they are checkable: use
   titles/keywords `question`/`method`/`result`/`conclusion` (or 问题/方法/结果/
   结论; a `mechanism`/`pathway`/`diagram` title counts as `method`). A missing
-  element is a **warning**, not a failure — a mechanism-only or chart-only
-  abstract is a legitimate form, but prefer the full four when the material
-  supports them.
+  element is a **hard failure** (honest `partial`) — the graphical-abstract
+  rubric requires all four in reading order, so a mechanism-only or chart-only
+  figure must use the `apparatus` / `flowchart` / `chart` form instead of
+  `graphical_abstract`.
 - Multi-panel abstracts get panel letters `a)` `b)` `c)` … added to the header
   automatically; set `"panel_labels": false` (spec) or `"panel_label": false`
   (panel) to suppress them.
@@ -163,10 +190,13 @@ Panel rules:
 | regulation / localization / signal | arrow | dashed / dotted | modulates, localizes, signals |
 | flow / sequence / dependency / split / merge / recycle / waste_out / branch / loop / connect / unknown | arrow | (reuse) | apparatus/roadmap relations |
 
-`direction` ∈ `forward` / `backward` / `bidirectional`; it is **optional** and
-defaults to `forward` (auto-filled). An `inferred` or `uncertain` relation (with
-`evidence`) is drawn dashed and recorded as such. Entity/relation `type` is
-matched case-insensitively, so `Protein` == `protein`.
+`direction` ∈ `forward` / `backward` / `bidirectional` / `unknown`. It is
+optional; when the material does not state an orientation, leave it out (or set
+`unknown`) and the driver draws a neutral dashed line with **no one-way
+arrowhead** — never assert a causal direction the material does not state. An
+`inferred` or `uncertain` relation (with `evidence`) is drawn dashed and recorded
+as such. Entity/relation `type` is matched case-insensitively, so `Protein` ==
+`protein`.
 
 ### Data encoding + legend
 
@@ -263,20 +293,35 @@ driver echoes every field. `result.json` always carries `case_id`, `status`,
 ### Step 6 — Source-preserving edit
 
 Edit the saved `<name>_spec.json` (the source of truth) and re-run — do not
-hand-edit the PNG. Record the edit in the spec so `result.json` keeps it:
+hand-edit the PNG. Two paths:
 
-```json
-"changes": [{"what": "renamed entity a", "from": "Kinase A", "to": "Kinase A'"}]
-```
+**A. Plain re-render** (a label/colour/layout change you are sure is legal):
 
 ```bash
 python /skills/weekly-skill/scripts/run_case.py --spec OUT/figure1_spec.json --out OUT --name figure1 --case-id SAME_CASE_ID
 ```
 
-Verify: new label in the SVG `<text>`, old label gone, glyph count unchanged,
-`changes` records the edit, and `result.json` also carries `auto_changes` (the
-driver's own diff against the previously saved spec — a safety net if the
-manual `changes` entry is forgotten).
+`result.json` then carries `auto_changes` (the driver's own diff against the
+previously saved spec) as a safety net.
+
+**B. Reviewed edit with fact-change rejection** (preferred when the case asks
+for an *edit*): keep the original spec and the edited spec, and let
+`edit_abstract.py` classify every change — visual edits (label, colour, position,
+size, shape, title, layout) are **applied**; scientific-fact edits (a source
+quote, a number, an entity/relation type, a direction, a unit) are **rejected**
+and reverted, so the figure never silently changes its meaning:
+
+```bash
+python /skills/weekly-skill/scripts/edit_abstract.py \
+    --original orig_spec.json --edited edited_spec.json \
+    --out-dir /app/output --name figure1 --case-id CASE
+```
+
+This re-renders the legal subset and writes `edit_report.json` (applied /
+rejected / legal lists), `revision_diff.json` (old→new), and a `revisions/`
+snapshot. Verify: the new label is in the SVG, the old one is gone, the glyph
+count is unchanged, and any refused fact change is listed under
+`rejected_edits`.
 
 ## Error handling
 
@@ -305,14 +350,36 @@ placeholder text, blank export), and the determinism check.
 
 - `scripts/abstractlib.py` — `render_graphical_abstract`, `render_figure`,
   `render_bar_chart`, `render_line_chart`, `validate_abstract`,
-  `validate_figure`, `validate_chart`, `verify_rendered_outputs`, `apply_rubric`.
-- `scripts/run_case.py` — one-command driver.
+  `validate_figure`, `validate_chart`, `verify_rendered_outputs`, `apply_rubric`,
+  `build_panel_plan`, `build_provenance`, `build_encoding_map`,
+  `color_accessibility`.
+- `scripts/run_case.py` — one-command driver (writes `result.json` +
+  `panel_plan.json` + `provenance.json` + `encoding_map.json`); pre-flights the
+  spec with `validate_spec` and exits nonzero with a named reason on a malformed
+  spec.
+- `scripts/extract_text.py` — PDF/txt/md → plain text via `pdftotext` (mechanical
+  step only; the semantic extraction stays with the Agent).
+- `scripts/harbor_run.py` — Harbor/Playground runtime entry: probes
+  `/input/case.json`, fills `output_contract` with artifact paths + status, and
+  flattens the contract fields into `result.json` (use this on the platform).
+- `scripts/edit_abstract.py` — source-preserving edit with fact-change
+  rejection: diffs original vs edited spec, applies visual edits, reverts
+  scientific-fact edits, writes `edit_report.json` + `revision_diff.json`.
+- `scripts/stability_test.py` — determinism (byte-identical) + order-free
+  structure under shuffled input (`--spec ... --json`).
+- `scripts/baseline_compare.py` — eight-dimension gain vs a naive one-page dump,
+  with numerator/denominator (`compare_report.json`).
 - `references/abstract-panels.md` — panel layout, reading order, panel kinds.
 - `references/biological-entities.md` — entity type table and label rules.
 - `references/causal-relations.md` — relation type table and direction rules.
 - `references/legend-coding.md` — color/size/width → data mapping rules.
 - `references/extraction-example.md` — sentence-by-sentence text→spec walkthrough.
 - `references/failures-and-lessons.md` — defects found on real materials and fixes.
+- `assets/layout_templates.md` — bands / 2×2 / flow layouts.
+- `assets/glyph_library.md` — shape/colour/endpoint/line visual grammar.
+- `docs/innovation_evidence.md` — boundary and value vs a generic/naive pipeline.
+- `examples/case_bank/` — minimal specs covering the six rubric aspects.
 - `schemas/result.schema.md` — `result.json` contract.
 - `checklists/verification.md` — the self-check and negative controls.
-- `templates/style_default.json`, `templates/rubric16.json`.
+- `templates/style_default.json`, `templates/rubric16.json`,
+  `templates/spec_skeleton.json` (empty spec skeleton to fill in).

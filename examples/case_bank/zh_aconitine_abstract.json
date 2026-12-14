@@ -1,0 +1,43 @@
+{
+  "figure_type": "graphical_abstract",
+  "title": "乌头碱经JAK2/STAT3通路诱导DU145细胞线粒体凋亡",
+  "case_id": "zh-aconitine",
+  "panels": [
+    {"id": "problem", "title": "问题", "kind": "text",
+     "points": ["乌头碱能否抑制前列腺癌DU145细胞的异常增殖？"],
+     "source": {"file": "SZGYGY-2026-2225", "quote": "诱导DU145细胞发生线粒体凋亡进而抑制其异常增殖"}},
+    {"id": "method", "title": "方法（机制）", "kind": "diagram",
+     "entities": [
+       {"id": "ac", "label": "乌头碱 (AC)", "type": "molecule",
+        "source": {"file": "SZGYGY-2026-2225", "quote": "源自中药乌头的生物碱类成分乌头碱(aconitine,AC)"}},
+       {"id": "jakstat", "label": "JAK2/STAT3", "type": "protein",
+        "source": {"file": "SZGYGY-2026-2225", "quote": "抑制JAK2/STAT3信号通路激活"}},
+       {"id": "bax", "label": "Bax 上调", "type": "protein",
+        "source": {"file": "SZGYGY-2026-2225", "quote": "上调Bax蛋白表达"}},
+       {"id": "bcl2", "label": "Bcl-2 下调", "type": "protein",
+        "source": {"file": "SZGYGY-2026-2225", "quote": "下调Bcl-2蛋白表达"}},
+       {"id": "apoptosis", "label": "线粒体凋亡", "type": "phenotype",
+        "source": {"file": "SZGYGY-2026-2225", "quote": "诱导DU145细胞发生线粒体凋亡"}}
+     ],
+     "relations": [
+       {"id": "r1", "from": "ac", "to": "jakstat", "type": "inhibition", "direction": "forward",
+        "source": {"file": "SZGYGY-2026-2225", "quote": "抑制JAK2/STAT3信号通路激活"}},
+       {"id": "r2", "from": "jakstat", "to": "bax", "type": "activation", "direction": "forward",
+        "source": {"file": "SZGYGY-2026-2225", "quote": "进而上调Bax蛋白表达"}},
+       {"id": "r3", "from": "jakstat", "to": "bcl2", "type": "inhibition", "direction": "forward",
+        "source": {"file": "SZGYGY-2026-2225", "quote": "下调Bcl-2蛋白表达"}},
+       {"id": "r4", "from": "bax", "to": "apoptosis", "type": "activation", "direction": "forward",
+        "source": {"file": "SZGYGY-2026-2225", "quote": "诱导DU145细胞发生线粒体凋亡"}},
+       {"id": "r5", "from": "bcl2", "to": "apoptosis", "type": "inhibition", "direction": "forward",
+        "source": {"file": "SZGYGY-2026-2225", "quote": "下调Bcl-2蛋白表达"}}
+     ]},
+    {"id": "result", "title": "结果", "kind": "text",
+     "points": ["乌头碱诱导DU145细胞发生线粒体凋亡（综述未给单次实验数值，结果以定性表述）。"],
+     "source": {"file": "SZGYGY-2026-2225", "quote": "诱导DU145细胞发生线粒体凋亡进而抑制其异常增殖"}},
+    {"id": "conclusion", "title": "结论", "kind": "text",
+     "points": ["乌头碱通过抑制JAK2/STAT3、上调Bax并下调Bcl-2，诱导DU145细胞凋亡并抑制增殖。"],
+     "source": {"file": "SZGYGY-2026-2225", "quote": "通过抑制JAK2/STAT3信号通路激活而抑制癌基因表达"}}
+  ],
+  "sources": [{"path": "SZGYGY-2026-2225", "role": "primary",
+               "url": "https://doi.org/10.70976/j.1008-0805.SZGYGY-2026-2225"}]
+}

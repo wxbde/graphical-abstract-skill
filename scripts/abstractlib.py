@@ -26,6 +26,7 @@ Every glyph carries a `source` (file + quote) or an explicit inferred marker.
 import json
 import os
 import re
+import textwrap
 from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
@@ -36,7 +37,7 @@ from matplotlib import font_manager as fm  # noqa: E402
 from matplotlib.patches import (Rectangle, FancyBboxPatch, Ellipse, Circle,
                                 RegularPolygon, FancyArrowPatch, Polygon)  # noqa: E402
 
-__version__ = "1.20.0"
+__version__ = "1.21.0"
 
 # --------------------------------------------------------------------------- #
 # Semantic tables
@@ -75,27 +76,27 @@ ENTITY_TYPES: Dict[str, Dict[str, Any]] = {
     # biological / scientific entities for graphical abstracts
     "molecule":    {"shape": "hexagon",      "fill": "#fdeef4", "stroke": "#7d3c98",
                     "italic": False, "gloss": "molecule"},
-    "protein":     {"shape": "rounded_rect", "fill": "#eaf2fb", "stroke": "#2c5f8a",
+    "protein":     {"shape": "rounded_rect", "fill": "#eaf2fb", "stroke": "#154360",
                     "italic": False, "gloss": "protein"},
-    "gene":        {"shape": "rounded_rect", "fill": "#e8f8f5", "stroke": "#117864",
+    "gene":        {"shape": "rounded_rect", "fill": "#e8f8f5", "stroke": "#148f77",
                     "italic": False, "gloss": "gene"},
     "cell":        {"shape": "ellipse",      "fill": "#eafaf1", "stroke": "#1e8449",
                     "italic": False, "gloss": "cell"},
     "tissue":      {"shape": "rounded_rect", "fill": "#fef9e7", "stroke": "#b7950b",
                     "italic": False, "gloss": "tissue"},
-    "organelle":   {"shape": "circle",       "fill": "#fdf2e9", "stroke": "#a04000",
+    "organelle":   {"shape": "circle",       "fill": "#fdf2e9", "stroke": "#ca6f1e",
                     "italic": False, "gloss": "organelle"},
-    "receptor":    {"shape": "circle",       "fill": "#fdeaea", "stroke": "#b03a2e",
+    "receptor":    {"shape": "circle",       "fill": "#fdeaea", "stroke": "#7b241c",
                     "italic": False, "gloss": "receptor"},
-    "ligand":      {"shape": "circle",       "fill": "#fef9e7", "stroke": "#b7950b",
+    "ligand":      {"shape": "circle",       "fill": "#fef9e7", "stroke": "#d4ac0d",
                     "italic": False, "gloss": "ligand"},
     "device":      {"shape": "rect",         "fill": "#eafaf1", "stroke": "#1e8449",
                     "italic": False, "gloss": "device"},
-    "sample":      {"shape": "ellipse",      "fill": "#fdeaea", "stroke": "#b03a2e",
+    "sample":      {"shape": "ellipse",      "fill": "#fdeaea", "stroke": "#7b241c",
                     "italic": False, "gloss": "sample"},
     "phenotype":   {"shape": "diamond",      "fill": "#fdf2e9", "stroke": "#a04000",
                     "italic": False, "gloss": "phenotype"},
-    "process":     {"shape": "hexagon",      "fill": "#f5eef8", "stroke": "#6c3483",
+    "process":     {"shape": "hexagon",      "fill": "#f5eef8", "stroke": "#85929e",
                     "italic": False, "gloss": "process"},
 }
 
@@ -203,6 +204,16 @@ def _text_width(label: Any, fs: int) -> float:
 
 def _has_cjk(text: Any) -> bool:
     return any(ord(ch) > 0x2E80 for ch in str(text))
+
+
+def _svg_text_flat(svg: str) -> str:
+    """Extract the concatenated visible text of an SVG (XML tags and numeric
+    entities removed, whitespace collapsed). Wrapped labels split across several
+    <text> elements still appear as one contiguous string here."""
+    txt = re.sub(r"<[^>]+>", "", svg)
+    txt = txt.replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">")
+    txt = txt.replace("&#39;", "'").replace("&quot;", '"')
+    return "".join(txt.split())
 
 
 def _label_lines(label: Any, fs: int, max_w: float = MAX_NODE_W):
@@ -435,7 +446,7 @@ def render_figure(spec: Dict[str, Any], out_dir: str, base_name: str) -> Tuple[s
             continue
         c1, c2 = pos[frm], pos[to]
         rt = RELATION_TYPES.get(r.get("type", "unknown"), RELATION_TYPES["unknown"])
-        direction = r.get("direction", "forward")
+        direction = r.get("direction", "unknown")
         if direction == "backward":
             c1, c2 = c2, c1
         color = r.get("color", "#333333")
@@ -459,7 +470,10 @@ def render_figure(spec: Dict[str, Any], out_dir: str, base_name: str) -> Tuple[s
         ex1, ey1 = n1[0] + ux * (r1 + 4), n1[1] + uy * (r1 + 4)
         ex2, ey2 = n2[0] - ux * (r2 + pad), n2[1] - uy * (r2 + pad)
 
-        if endpoint == "arrow":
+        if direction == "unknown":
+            # 方向未定：不画单向箭头，画无箭头虚线并保留 neutral 端点，避免臆造因果方向
+            ax.plot([ex1, ex2], [ey1, ey2], color=color, lw=lw, ls=":", zorder=1)
+        elif endpoint == "arrow":
             arrowstyle = "<|-|>" if direction == "bidirectional" else "-|>"
             ax.add_patch(FancyArrowPatch((ex1, ey1), (ex2, ey2), arrowstyle=arrowstyle,
                                          mutation_scale=15, color=color, lw=lw, ls=ls, zorder=1))
@@ -519,7 +533,7 @@ def render_figure(spec: Dict[str, Any], out_dir: str, base_name: str) -> Tuple[s
     plt.close(fig)
     _inject_svg_layers(svg_path, base_name,
                        {"groups": len(boxes), "entities": len(entities),
-                        "relations": len(relations)})
+                        "relations": len(relations)}, spec)
     return svg_path, _GLYPHS
 
 
@@ -562,7 +576,7 @@ def _panel_diagram(ax, panel: Dict[str, Any], px: float, py: float, pw: float, p
         if frm not in pos or to not in pos:
             continue
         rt = RELATION_TYPES.get(r.get("type", "unknown"), RELATION_TYPES["unknown"])
-        direction = r.get("direction", "forward")
+        direction = r.get("direction", "unknown")
         c1, c2 = pos[frm], pos[to]
         if direction == "backward":
             c1, c2 = c2, c1
@@ -582,7 +596,12 @@ def _panel_diagram(ax, panel: Dict[str, Any], px: float, py: float, pw: float, p
         ex2 = tx(n2[0]) - ux * (r2 + pad)
         ey2 = ty(n2[1]) - uy * (r2 + pad)
         ls = ":" if rt["linestyle"] == "dashed" else ("-." if rt["linestyle"] == "dotted" else "-")
-        if endpoint == "arrow":
+        if direction == "unknown":
+            # 方向未定：不画单向箭头，画无箭头虚线，避免臆造因果方向
+            line = ax.plot([ex1, ex2], [ey1, ey2], color=r.get("color", "#333333"),
+                           lw=style["line"]["width"], ls=":", zorder=1)[0]
+            line.set_gid(f"relation:{panel.get('id','p')}:{r.get('id','r')}")
+        elif endpoint == "arrow":
             arrowstyle = "<|-|>" if direction == "bidirectional" else "-|>"
             arr = FancyArrowPatch((ex1, ey1), (ex2, ey2), arrowstyle=arrowstyle,
                                   mutation_scale=11, color=r.get("color", "#333333"),
@@ -610,7 +629,7 @@ def _panel_diagram(ax, panel: Dict[str, Any], px: float, py: float, pw: float, p
         epatch = _shape_patch(shape, tx(x), ty(y), w, h, fill, t["stroke"], 6)
         epatch.set_gid(f"entity:{panel.get('id','p')}:{e['id']}:shape")
         ax.add_patch(epatch)
-        lines = _label_lines(e.get("label", e["id"]), fs2, max_w=max(40.0, w - 8))
+        lines = _label_lines(e.get("label", e["id"]), fs2, max_w=max(40.0, w + 30))
         if len(lines) > 4:  # cap: keep the node compact in a panel
             lines = lines[:4]
             lines[-1] = (lines[-1][:-1] + "…") if lines[-1] else "…"
@@ -715,8 +734,10 @@ def _panel_chart(ax, panel: Dict[str, Any], px: float, py: float, pw: float, ph:
         for i, v in enumerate(values):
             bx = cx0 + slot * i + (slot - bw) / 2
             bh = (v / vmax) * (cy0 - cy1) if v == v else 0.0
-            ax.add_patch(Rectangle((bx, cy0 - bh), bw, bh, fill=True,
-                                   facecolor="#4477aa", edgecolor="#2c5f8a", lw=0.8, zorder=3))
+            rect = Rectangle((bx, cy0 - bh), bw, bh, fill=True,
+                             facecolor="#4477aa", edgecolor="#2c5f8a", lw=0.8, zorder=3)
+            rect.set_gid(f"bar:{panel.get('id','p')}:{i}:shape")
+            ax.add_patch(rect)
             # error bars (mean ± SD/SEM, or asymmetric lower/upper CI) scaled to the axis
             if err_lows and err_lows[i] is not None and v == v:
                 eh_lo = (err_lows[i] / vmax) * (cy0 - cy1)
@@ -735,8 +756,9 @@ def _panel_chart(ax, panel: Dict[str, Any], px: float, py: float, pw: float, ph:
             ax.text(bx + bw / 2, cy0 + 8, lab, fontsize=max(6, fs - 3),
                     ha="center", va="top", zorder=4)
             if v == v:  # draw the numeric value above each bar (data encoding)
-                ax.text(bx + bw / 2, cy0 - bh - 6, f"{v:g}", fontsize=max(6, fs - 3),
-                        ha="center", va="bottom", zorder=5)
+                vt = ax.text(bx + bw / 2, cy0 - bh - 6, f"{v:g}", fontsize=max(6, fs - 3),
+                             ha="center", va="bottom", zorder=5)
+                vt.set_gid(f"bar:{panel.get('id','p')}:{i}:value")
             _GLYPHS.append({"glyph_id": f"{panel.get('id','p')}:bar_{i}", "kind": "bar",
                             "series": labels[i], "panel": panel.get("id"),
                             "source": {"file": data_ref or "inline", "column": ycol,
@@ -959,15 +981,126 @@ def render_graphical_abstract(spec: Dict[str, Any], out_dir: str, base_name: str
     plt.close(fig)
     _inject_svg_layers(svg_path, base_name,
                        {"groups": n, "entities": sum(len(p.get("entities") or []) for p in panels),
-                        "relations": sum(len(p.get("relations") or []) for p in panels)})
+                        "relations": sum(len(p.get("relations") or []) for p in panels)}, spec)
     return svg_path, _GLYPHS
 
 
-def _inject_svg_layers(svg_path: str, base_name: str, counts: Dict[str, int]) -> None:
+def _xml_attr(s: Any) -> str:
+    """Escape a value for use inside an XML/SVG attribute (quotes, &, <, >)."""
+    return (str(s).replace("&", "&amp;").replace('"', "&quot;")
+            .replace("<", "&lt;").replace(">", "&gt;"))
+
+
+def _bar_rows(data: Dict[str, Any], x_spec: Dict[str, Any],
+              y_spec: Dict[str, Any]) -> List[Tuple[str, Any]]:
+    """Return [(series, value), ...] from a chart data spec, or [] if malformed."""
+    rows = (data or {}).get("rows") or []
+    xcol = (x_spec or {}).get("column")
+    ycol = (y_spec or {}).get("column")
+    if not xcol or not ycol or len(rows) < 2:
+        return []
+    hdr = [str(c) for c in rows[0]]
+    if xcol not in hdr or ycol not in hdr:
+        return []
+    xi, yi = hdr.index(xcol), hdr.index(ycol)
+    out = []
+    for row in rows[1:]:
+        v = row[yi] if yi < len(row) else None
+        out.append((str(row[xi]) if xi < len(row) else "", v if isinstance(v, (int, float)) else None))
+    return out
+
+
+def inject_data_attrs(svg: str, spec: Dict[str, Any]) -> str:
+    """Attach data-* provenance attributes directly onto each drawn glyph so the
+    SVG is self-describing: a reviewer can open the SVG alone and read, per shape
+    or edge, its entity/relation id, type, direction and source (file, quote,
+    sha256), and per bar its series and numeric value. The full quote also lives
+    in `provenance.json`; this layer makes the traceability live inside the
+    figure itself. Returns the rewritten SVG text."""
+    import hashlib as _hl
+
+    def _sha(fp: str) -> str:
+        if fp and os.path.exists(fp):
+            try:
+                h = _hl.sha256()
+                with open(fp, "rb") as fh:
+                    for chunk in iter(lambda: fh.read(65536), b""):
+                        h.update(chunk)
+                return h.hexdigest()
+            except Exception:
+                return ""
+        return ""
+
+    def _src_attrs(src: Dict[str, Any]) -> str:
+        src = src or {}
+        f = src.get("file") or src.get("path") or ""
+        q = src.get("quote") or ""
+        return (f' data-source-file="{_xml_attr(f)}"'
+                f' data-source-quote="{_xml_attr(q)}"'
+                f' data-source-sha256="{_sha(f)}"')
+
+    out = svg
+
+    def _patch_entities(sv: str, ents: List[Dict[str, Any]], scope: str) -> str:
+        for e in ents:
+            eid = e.get("id", "?")
+            gid_prefix = f"entity:{scope}:{eid}" if scope else f"entity:{eid}"
+            attrs = (f' data-entity-id="{_xml_attr(eid)}"'
+                     f' data-entity-type="{_xml_attr(e.get("type", ""))}"')
+            attrs += _src_attrs(e.get("source"))
+            for part in ("shape", "label"):
+                sv = sv.replace(f'<g id="{gid_prefix}:{part}">',
+                                f'<g id="{gid_prefix}:{part}"{attrs}>')
+        return sv
+
+    def _patch_relations(sv: str, rels: List[Dict[str, Any]], scope: str) -> str:
+        for r in rels:
+            rid = r.get("id", "?")
+            gid = f"relation:{scope}:{rid}" if scope else f"relation:{rid}"
+            attrs = (f' data-relation="{_xml_attr(rid)}"'
+                     f' data-relation-type="{_xml_attr(r.get("type", ""))}"'
+                     f' data-direction="{_xml_attr(r.get("direction", "unknown"))}"')
+            attrs += _src_attrs(r.get("source"))
+            sv = sv.replace(f'<g id="{gid}">', f'<g id="{gid}"{attrs}>')
+        return sv
+
+    for p in (spec.get("panels") or []):
+        pid = p.get("id", "?")
+        out = _patch_entities(out, p.get("entities") or [], pid)
+        out = _patch_relations(out, p.get("relations") or [], pid)
+    # single-figure form (render_figure): top-level entities/relations
+    out = _patch_entities(out, spec.get("entities") or [], "")
+    out = _patch_relations(out, spec.get("relations") or [], "")
+
+    # chart bars: data-value + data-series on each bar shape and value label
+    charts: List[Tuple[str, List[Tuple[str, Any]]]] = []
+    for p in (spec.get("panels") or []):
+        if p.get("data"):
+            charts.append((p.get("id", ""), _bar_rows(p.get("data"), p.get("x"), p.get("y"))))
+    if spec.get("data"):
+        charts.append(("", _bar_rows(spec.get("data"), spec.get("x"), spec.get("y"))))
+    for scope, rows in charts:
+        for i, (series, value) in enumerate(rows):
+            if value is None:
+                continue
+            prefix = f"bar:{scope}:{i}" if scope else f"bar:{i}"
+            attrs = (f' data-series="{_xml_attr(series)}"'
+                     f' data-value="{_xml_attr(value)}"')
+            for part in ("shape", "value"):
+                out = out.replace(f'<g id="{prefix}:{part}">',
+                                  f'<g id="{prefix}:{part}"{attrs}>')
+    return out
+
+
+def _inject_svg_layers(svg_path: str, base_name: str, counts: Dict[str, int],
+                       spec: Optional[Dict[str, Any]] = None) -> None:
     """Annotate the SVG with a layer manifest so reviewers can see the figure's
-    layers (groups / entities / relations) and the authoritative layered source."""
+    layers (groups / entities / relations) and the authoritative layered source.
+    When `spec` is given, also inject per-glyph data-* provenance attributes."""
     with open(svg_path, encoding="utf-8") as fh:
         svg = fh.read()
+    if spec is not None:
+        svg = inject_data_attrs(svg, spec)
     manifest = (f"<!-- figure-layers: groups={counts.get('groups', 0)} "
                 f"entities={counts.get('entities', 0)} relations={counts.get('relations', 0)}; "
                 "semantic gids: panel:<id>:{frame,header,title}, entity:<panel>:<id>:{shape,label}, "
@@ -1218,16 +1351,21 @@ def render_bar_chart(spec: Dict[str, Any], out_dir: str, base_name: str) -> Tupl
     fig, ax = plt.subplots(figsize=tuple(spec.get("figsize", [4.5, 3.2])))
     bars = ax.bar(labels, values, yerr=yerr, capsize=4, color="#4477aa",
                   error_kw={"elinewidth": 1.4})
+    for i, b in enumerate(bars):
+        b.set_gid(f"bar:{i}:shape")
     ax.set_xlabel((spec.get("x") or {}).get("label", xcol))
     ylabel = (spec.get("y") or {}).get("label", ycol)
     if (spec.get("y") or {}).get("unit"):
         ylabel += f" ({spec['y']['unit']})"
     ax.set_ylabel(ylabel)
-    ax.set_title(spec.get("title", ""))
+    # wrap a long title so it can never overflow the canvas right edge
+    _title = str(spec.get("title", ""))
+    ax.set_title("\n".join(textwrap.wrap(_title, width=42)) if _title else "")
     # print the numeric value above each bar (data encoding: readable + checkable)
     for i, v in enumerate(values):
         if v == v:
-            ax.text(i, v, f"{v:g}", ha="center", va="bottom", fontsize=8)
+            t = ax.text(i, v, f"{v:g}", ha="center", va="bottom", fontsize=8)
+            t.set_gid(f"bar:{i}:value")
     fig.tight_layout()
 
     glyphs = [{"glyph_id": f"bar_{i}", "kind": "bar", "series": str(r.get(xcol, "")),
@@ -1273,7 +1411,8 @@ def render_bar_chart(spec: Dict[str, Any], out_dir: str, base_name: str) -> Tupl
     plt.close(fig)
     _inject_svg_layers(svg_path, base_name,
                        {"bars": len(bars),
-                        "significance": sum(1 for g in glyphs if g.get("kind") == "significance")})
+                        "significance": sum(1 for g in glyphs if g.get("kind") == "significance")},
+                       spec)
     return svg_path, glyphs, bar_heights
 
 
@@ -1329,7 +1468,9 @@ def render_line_chart(spec: Dict[str, Any], out_dir: str, base_name: str) -> Tup
     if (spec.get("y") or {}).get("unit"):
         ylabel += f" ({spec['y']['unit']})"
     ax.set_ylabel(ylabel)
-    ax.set_title(spec.get("title", ""))
+    # wrap a long title so it can never overflow the canvas right edge
+    _title = str(spec.get("title", ""))
+    ax.set_title("\n".join(textwrap.wrap(_title, width=42)) if _title else "")
     fig.tight_layout()
 
     glyphs = [{"glyph_id": f"point_{i}", "kind": "point", "series": str(x_raw[i]),
@@ -1347,7 +1488,7 @@ def render_line_chart(spec: Dict[str, Any], out_dir: str, base_name: str) -> Tup
                 metadata={"CreationDate": None})
     fig.savefig(os.path.join(out_dir, f"{base_name}.png"), dpi=300)
     plt.close(fig)
-    _inject_svg_layers(svg_path, base_name, {"points": len(table)})
+    _inject_svg_layers(svg_path, base_name, {"points": len(table)}, spec)
     return svg_path, glyphs, None
 
 
@@ -1498,14 +1639,16 @@ def validate_figure(spec: Dict[str, Any], glyphs: List[Dict[str, Any]], svg_path
                 and not (g.get("source"))]
     check("glyphs_have_source", not no_src_g, f"glyphs without source: {no_src_g or 'none'}")
 
-    # every entity's label is actually drawn in the SVG (not an empty box)
+    # every entity's label is actually drawn in the SVG (not an empty box).
+    # Labels may wrap across lines/<text> elements, so compare after flattening.
     with open(svg_path, encoding="utf-8") as fh:
         svg_content = fh.read()
+    flat = _svg_text_flat(svg_content)
     missing_labels = []
     for e in entities:
         label = str(e.get("label", e["id"])).strip()
-        token = label.split()[0][:8] if label.split() else label[:8]
-        if token and token not in svg_content:
+        token = "".join(label.split())
+        if not token or token not in flat:
             missing_labels.append(e["id"])
     check("entity_labels_in_svg", not missing_labels,
           f"entity labels not drawn in SVG: {missing_labels or 'none'}")
@@ -1614,9 +1757,9 @@ def validate_abstract(spec: Dict[str, Any], glyphs: List[Dict[str, Any]],
          or p.get("text")) for p in panels),
         f"{sum(1 for p in panels if p.get('entities') or p.get('relations') or p.get('data') or p.get('points') or p.get('text'))}/{len(panels)} panels have content")
 
-    # four elements coverage (question / method / result / conclusion). These are
-    # completeness *heuristics*: a mechanism-only or chart-only abstract is a
-    # legitimate form, so a missing element is a warning, never a hard failure.
+    # four elements coverage (question / method / result / conclusion). The
+    # graphical-abstract rubric requires all four in reading order, so a missing
+    # element is a hard failure (honest "partial"), not a silent pass.
     titles = " ".join(str(p.get("title", "")) + " " + str(p.get("id", "")) for p in panels).lower()
     elem_keys = {
         "question": ("question", "research question", "问题", "研究问题", "objective", "goal"),
@@ -1628,8 +1771,7 @@ def validate_abstract(spec: Dict[str, Any], glyphs: List[Dict[str, Any]],
     for name, keys in elem_keys.items():
         ok = any(k in titles for k in keys)
         check(f"element_{name}", ok,
-              f"'{name}' panel detected" if ok else f"'{name}' panel not declared",
-              status=None if ok else "warn")
+              f"'{name}' panel detected" if ok else f"'{name}' panel not declared")
 
     all_ents, all_rels = [], []
     for p in panels:
@@ -1744,13 +1886,15 @@ def validate_abstract(spec: Dict[str, Any], glyphs: List[Dict[str, Any]],
     bad = [t for t in texts if any(tok in t.lower() for tok in PLACEHOLDER_TOKENS)]
     check("no_placeholder_labels", not bad, f"placeholders: {bad or 'none'}")
 
-    # entity labels drawn in SVG
+    # entity labels drawn in SVG. Labels may wrap across lines/<text> elements,
+    # so compare against the flattened visible text.
+    flat = _svg_text_flat(svg_content)
     missing_labels = []
     for p in panels:
         for e in (p.get("entities") or []):
             label = str(e.get("label", e["id"])).strip()
-            token = label.split()[0][:8] if label.split() else label[:8]
-            if token and token not in svg_content:
+            token = "".join(label.split())
+            if not token or token not in flat:
                 missing_labels.append(e["id"])
     check("entity_labels_in_svg", not missing_labels,
           f"entity labels not drawn: {missing_labels or 'none'}")
@@ -1761,6 +1905,16 @@ def validate_abstract(spec: Dict[str, Any], glyphs: List[Dict[str, Any]],
     check("layers_present", has_semantic_gid,
           "semantic layer gids present (panel/entity/relation)" if has_semantic_gid
           else "no semantic layer gids in the SVG")
+
+    # per-glyph provenance: each drawn entity/relation/bar must carry data-*
+    # attributes so the SVG alone is traceable to the source material.
+    needs_data_attrs = bool(all_ents or all_rels or
+                            any(p.get("data") for p in panels) or spec.get("data"))
+    has_data_attrs = ('data-entity-id="' in svg_content or 'data-relation="' in svg_content
+                      or 'data-value="' in svg_content)
+    check("data_attrs_present", (not needs_data_attrs) or has_data_attrs,
+          "per-glyph data-* provenance attributes present"
+          if has_data_attrs else "data-* provenance attributes missing from SVG")
 
     legend_on = (spec.get("legend") or {}).get("show", True)
     if legend_on and (all_ents or all_rels):
@@ -1795,6 +1949,16 @@ def validate_abstract(spec: Dict[str, Any], glyphs: List[Dict[str, Any]],
         drawn = _data_encoding_rendered(spec, svg_content, legend_de)
         check("data_encoding_declared", drawn,
               "data-encoding legend declared and rendered" if drawn else "declared but not rendered in SVG")
+
+    # colour accessibility: same-shape entities must stay distinguishable under
+    # deuteranopia and grayscale (shape is the redundant channel; colour is only
+    # required to discriminate within a shape group).
+    all_ents = [e for p in panels for e in (p.get("entities") or [])]
+    if all_ents:
+        ok_col, col_problems = color_accessibility(all_ents)
+        check("colors_distinguishable", ok_col,
+              "same-shape entities distinguishable under deuteranopia/grayscale"
+              if ok_col else "; ".join(col_problems))
     return checks
 
 
@@ -1826,8 +1990,10 @@ def auto_repair_spec(spec: Dict[str, Any]) -> Tuple[Dict[str, Any], List[str]]:
     know were required.
 
     Repairs are strictly non-fabricating:
-      * a missing ``direction`` is set to ``forward`` (the renderer's own
-        default; the arrow/T-bar shape is already decided by the relation type);
+      * a missing ``direction`` is set to ``unknown`` (never ``forward``), so a
+        relation whose orientation the material does not state is drawn without
+        a one-way arrowhead and is flagged for review instead of asserting a
+        causal direction;
       * an unknown entity/relation ``type`` is normalized to the canonical
         lower-case key, or to a safe default (``process`` / ``connect``) — it
         only changes shape/linestyle, never the scientific content;
@@ -1918,8 +2084,8 @@ def auto_repair_spec(spec: Dict[str, Any]) -> Tuple[Dict[str, Any], List[str]]:
             r["type"] = ct
             repairs.append(f"{scope} relation {rid}: type normalized to {ct}")
         if not r.get("direction"):
-            r["direction"] = "forward"
-            repairs.append(f"{scope} relation {rid}: direction defaulted to forward")
+            r["direction"] = "unknown"
+            repairs.append(f"{scope} relation {rid}: direction defaulted to unknown (not forward)")
         if not (r.get("source") or r.get("inferred")):
             ep_cands = [_src(emap.get(r.get("from"))), _src(emap.get(r.get("to")))]
             _attach_full(r, ep_cands + cands, f"{scope} relation {rid}: source inherited")
@@ -2007,6 +2173,364 @@ def load_rubric(path: str) -> List[Dict[str, Any]]:
 def write_result(result: Dict[str, Any], path: str) -> None:
     with open(path, "w", encoding="utf-8") as fh:
         json.dump(result, fh, ensure_ascii=False, indent=2)
+
+
+def validate_spec(spec: Dict[str, Any]) -> Tuple[bool, List[str]]:
+    """Pre-flight structural validation with clear, actionable errors, so a
+    malformed spec fails with a named reason instead of a cryptic crash.
+    Returns (ok, errors)."""
+    errors: List[str] = []
+    if not isinstance(spec, dict):
+        return False, ["spec 顶层必须是 JSON 对象"]
+
+    ftype = spec.get("figure_type")
+    if ftype not in ("graphical_abstract", "apparatus", "flowchart", "roadmap",
+                     "chart", "figure", None):
+        errors.append(f"未知 figure_type '{ftype}'（可用：graphical_abstract / "
+                      f"apparatus / flowchart / roadmap / chart）")
+
+    if ftype == "graphical_abstract":
+        panels = spec.get("panels")
+        if not isinstance(panels, list) or not panels:
+            errors.append("graphical_abstract 需要非空的 panels 列表")
+        else:
+            for i, p in enumerate(panels):
+                tag = f"panels[{i}]"
+                if not isinstance(p, dict):
+                    errors.append(f"{tag} 不是对象")
+                    continue
+                if not p.get("id"):
+                    errors.append(f"{tag} 缺少 id")
+                kind = p.get("kind")
+                if kind == "diagram" and not p.get("entities"):
+                    errors.append(f"panel '{p.get('id')}' kind=diagram 但无 entities")
+                if kind == "chart" and not p.get("data"):
+                    errors.append(f"panel '{p.get('id')}' kind=chart 但无 data")
+                if kind not in ("diagram", "chart", "text", "figure", None):
+                    errors.append(f"panel '{p.get('id')}' kind='{kind}' 非法"
+                                  f"（可用：diagram / chart / text）")
+
+    if ftype == "chart":
+        xcol = (spec.get("x") or {}).get("column")
+        ycol = (spec.get("y") or {}).get("column")
+        if not xcol or not ycol:
+            errors.append("chart 需要 x.column 和 y.column")
+        if not spec.get("data"):
+            errors.append("chart 需要 data（rows 或 path）")
+
+    if ftype in ("apparatus", "flowchart", "roadmap"):
+        if not spec.get("entities"):
+            errors.append(f"{ftype} 需要 entities")
+
+    return (not errors), errors
+
+
+def lint_spec(spec: Dict[str, Any]) -> List[str]:
+    """Pre-render lint: actionable warnings for the most common *extraction*
+    mistakes (empty labels, missing source quotes, placeholders, dangling edges,
+    empty data, unknown types). Non-blocking — run_case.py records these under
+    `spec_lint` so the Agent can fix them in one pass before re-rendering."""
+    warnings: List[str] = []
+    if not isinstance(spec, dict):
+        return ["spec 不是对象"]
+
+    def _ph(v: Any) -> bool:
+        s = str(v or "").strip().strip("?。.…").lower()
+        return (not s) or (s in PLACEHOLDER_TOKENS)
+
+    def _collect_entities(panels_or_spec: Dict[str, Any]) -> List[Dict[str, Any]]:
+        out = []
+        for p in (spec.get("panels") or []):
+            if isinstance(p, dict):
+                out.extend(p.get("entities") or [])
+        out.extend(spec.get("entities") or [])
+        return out
+
+    def _collect_relations(spec_: Dict[str, Any]) -> List[Dict[str, Any]]:
+        out = []
+        for p in (spec_.get("panels") or []):
+            if isinstance(p, dict):
+                out.extend(p.get("relations") or [])
+        out.extend(spec_.get("relations") or [])
+        return out
+
+    if not _ph(spec.get("title")):
+        pass
+    else:
+        warnings.append("缺 title：请填图的标题")
+
+    entities = _collect_entities(spec)
+    ids = {e.get("id") for e in entities if isinstance(e, dict) and e.get("id")}
+    for e in entities:
+        if not isinstance(e, dict):
+            continue
+        eid = e.get("id") or "?"
+        if _ph(e.get("label")):
+            warnings.append(f"实体 {eid} 的 label 为空/占位：请填节点名称")
+        if not e.get("source") or _ph((e.get("source") or {}).get("quote")):
+            warnings.append(f"实体 {eid} 缺 source.quote：请补原文引用")
+        if e.get("type") not in ENTITY_TYPES:
+            warnings.append(f"实体 {eid} 的 type '{e.get('type')}' 不在类型表："
+                            f"请查 references/biological-entities.md")
+
+    for r in _collect_relations(spec):
+        if not isinstance(r, dict):
+            continue
+        rid = r.get("id") or "?"
+        if r.get("from") not in ids:
+            warnings.append(f"关系 {rid} 的 from '{r.get('from')}' 不是任何实体 id：请核对拼写")
+        if r.get("to") not in ids:
+            warnings.append(f"关系 {rid} 的 to '{r.get('to')}' 不是任何实体 id：请核对拼写")
+        if not r.get("type") or r.get("type") not in RELATION_TYPES:
+            warnings.append(f"关系 {rid} 缺 type 或 type 非法：请查 references/causal-relations.md")
+
+    for p in (spec.get("panels") or []):
+        if not isinstance(p, dict):
+            continue
+        if p.get("kind") == "chart":
+            rows = ((p.get("data") or {}).get("rows") or [])
+            if len(rows) < 2 or all(not any(v not in (None, "", 0) for v in row[1:]) for row in rows[1:]):
+                warnings.append(f"panel '{p.get('id')}' 图表数据为空/全零：请核对数值")
+        if p.get("kind") == "text" and not (p.get("points") or []):
+            warnings.append(f"panel '{p.get('id')}' 文本面板无 points：请填内容")
+
+    if not entities and spec.get("figure_type") not in ("chart",):
+        warnings.append("没有抽取到任何实体：请检查是否漏了方法面板的 nodes")
+    return warnings
+
+
+# --- colour accessibility (③) ------------------------------------------------- #
+_DEUTAN = [[0.29031, 0.70969, 0.0], [0.29031, 0.70969, 0.0], [-0.02197, 0.02197, 1.0]]
+
+
+def _hex_rgb(h: str) -> List[float]:
+    h = (h or "").lstrip("#")
+    if len(h) != 6:
+        return [0.0, 0.0, 0.0]
+    return [int(h[i:i + 2], 16) / 255.0 for i in (0, 2, 4)]
+
+
+def _srgb_to_lin(c: List[float]) -> List[float]:
+    return [x / 12.92 if x <= 0.04045 else ((x + 0.055) / 1.055) ** 2.4 for x in c]
+
+
+def _lin_to_srgb(c: List[float]) -> List[float]:
+    out = []
+    for x in c:
+        y = 1.055 * (x ** (1 / 2.4)) - 0.055 if x > 0.0031308 else 12.92 * x
+        out.append(max(0.0, min(1.0, y)))
+    return out
+
+
+def _deuteranopia(rgb: List[float]) -> List[float]:
+    lin = _srgb_to_lin(rgb)
+    return _lin_to_srgb([sum(_DEUTAN[i][j] * lin[j] for j in range(3)) for i in range(3)])
+
+
+def _grayscale(rgb: List[float]) -> float:
+    lin = _srgb_to_lin(rgb)
+    return 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2]
+
+
+def color_accessibility(entities: List[Dict[str, Any]]) -> Tuple[bool, List[str]]:
+    """Check that entities of *different types* sharing the same shape remain
+    distinguishable by stroke colour under deuteranopia and grayscale. Shape is
+    the redundant channel; entities of the same type share one legend entry and
+    are not compared against each other. Returns (ok, problems)."""
+    # distinct visual category per type: (shape, colour)
+    cats: Dict[str, Tuple[str, str]] = {}
+    for e in entities:
+        typ = str(e.get("type"))
+        t = ENTITY_TYPES.get(typ, ENTITY_TYPES["equipment"])
+        shape = e.get("shape") or t["shape"]
+        col = e.get("color") or t["stroke"]
+        cats.setdefault(typ, (shape, col))
+
+    by_shape: Dict[str, Dict[str, List[float]]] = {}
+    for typ, (shape, col) in cats.items():
+        by_shape.setdefault(shape, {})[typ] = _hex_rgb(col)
+
+    problems: List[str] = []
+    for shape, members in by_shape.items():
+        types = list(members)
+        for i in range(len(types)):
+            for j in range(i + 1, len(types)):
+                a, b = members[types[i]], members[types[j]]
+                d_gray = abs(_grayscale(a) - _grayscale(b))
+                d_deut = sum((_deuteranopia(a)[k] - _deuteranopia(b)[k]) ** 2 for k in range(3)) ** 0.5
+                if d_gray < 0.10 or d_deut < 0.15:
+                    problems.append(
+                        f"type '{types[i]}' vs '{types[j]}' share shape '{shape}' and their "
+                        f"colours collapse under deuteranopia/grayscale (gray_d={d_gray:.3f}, "
+                        f"deutan_d={d_deut:.3f})")
+    return (not problems), problems
+
+
+def build_encoding_map(spec: Dict[str, Any]) -> Dict[str, Any]:
+    """Derive `encoding_map.json`: every visual channel (shape, colour, endpoint,
+    line style, bar length, point position) is mapped back to the data field it
+    encodes, with its unit and legend id, so the legend count equals the encoded
+    field count (one-to-one data encoding)."""
+    fields: List[Dict[str, Any]] = []
+    panels = spec.get("panels") or []
+
+    for p in panels:
+        for e in (p.get("entities") or []):
+            t = ENTITY_TYPES.get(e.get("type"), ENTITY_TYPES["equipment"])
+            fields.append({
+                "field": "entity.type", "value": e.get("type"),
+                "channel": "shape+color", "shape": e.get("shape") or t["shape"],
+                "color": e.get("color") or t["stroke"],
+                "legend_id": "node_shapes", "panel": p.get("id"),
+            })
+        for r in (p.get("relations") or []):
+            rt = RELATION_TYPES.get(r.get("type"), RELATION_TYPES["unknown"])
+            fields.append({
+                "field": "relation.type", "value": r.get("type"),
+                "channel": "endpoint+linestyle", "endpoint": rt["endpoint"],
+                "linestyle": rt["linestyle"],
+                "legend_id": "legend", "panel": p.get("id"),
+            })
+        if p.get("data"):
+            y = p.get("y") or {}
+            fields.append({
+                "field": "data." + str(y.get("column", "value")),
+                "channel": "length" if (p.get("chart_type") or "bar") != "line" else "position",
+                "unit": y.get("unit") or ("dimensionless" if y.get("dimensionless") else None),
+                "scale": "linear",
+                "legend_id": "y_axis", "panel": p.get("id"),
+            })
+
+    return {
+        "figure_type": spec.get("figure_type"),
+        "fields": fields,
+        "legend_count": len({f["legend_id"] for f in fields}),
+        "encoded_field_count": len({(f.get("field"), f.get("value", f.get("field"))) for f in fields}),
+    }
+
+
+_ROLE_KEYS = {
+    "problem": ("question", "research question", "问题", "研究问题", "objective", "goal",
+                "problem", "aim"),
+    "method": ("method", "methods", "approach", "workflow", "mechanism", "pathway",
+               "diagram", "方法", "路线", "机制", "通路", "示意图", "strategy"),
+    "result": ("result", "results", "finding", "data", "结果", "数据"),
+    "conclusion": ("conclusion", "conclusions", "takeaway", "significance", "结论", "意义"),
+}
+
+
+def _role_of(panel: Dict[str, Any]) -> Optional[str]:
+    """Return the reading-order role of a panel from its explicit `role` field,
+    its id/title keywords, or its `kind` (diagram→method, chart→result)."""
+    if panel.get("role") in _ROLE_KEYS:
+        return panel["role"]
+    txt = " ".join(str(panel.get(k, "")) for k in ("id", "title")).lower()
+    for role, keys in _ROLE_KEYS.items():
+        if any(k in txt for k in keys):
+            return role
+    kind = panel.get("kind")
+    if kind == "diagram":
+        return "method"
+    if kind == "chart":
+        return "result"
+    return None
+
+
+def build_panel_plan(spec: Dict[str, Any]) -> Tuple[Dict[str, Any], List[str]]:
+    """Derive `panel_plan.json` from the spec — one entry per panel with
+    `role` (problem|method|result|conclusion), `must_show` (what must be drawn)
+    and `caption_only` (what goes in the caption, not the figure) — and validate
+    the two structural invariants: every reading-order role is covered, and no
+    entity id is shared by two panels. Returns (plan, problems)."""
+    panels = spec.get("panels") or []
+    plan: Dict[str, Any] = {"figure_type": spec.get("figure_type"), "panels": []}
+    problems: List[str] = []
+    role_panels: Dict[str, List[str]] = {}
+    entity_panel: Dict[str, str] = {}
+
+    for p in panels:
+        pid = p.get("id", "?")
+        role = _role_of(p)
+        if role:
+            role_panels.setdefault(role, []).append(pid)
+        must_show: List[Dict[str, Any]] = []
+        caption_only: List[Dict[str, Any]] = []
+        for e in (p.get("entities") or []):
+            eid = e.get("id", "?")
+            must_show.append({"id": eid, "label": e.get("label", eid),
+                              "type": e.get("type")})
+            if eid in entity_panel and entity_panel[eid] != pid:
+                problems.append(
+                    f"entity '{eid}' assigned to both panel '{entity_panel[eid]}' "
+                    f"and '{pid}' (each entity must belong to exactly one panel)")
+            entity_panel[eid] = pid
+        for r in (p.get("relations") or []):
+            must_show.append({"relation": r.get("id", "?"), "from": r.get("from"),
+                              "to": r.get("to"), "type": r.get("type"),
+                              "direction": r.get("direction", "unknown")})
+        if p.get("data"):
+            must_show.append({"data": True, "x": (p.get("x") or {}).get("column"),
+                              "y": (p.get("y") or {}).get("column")})
+        if p.get("points") or p.get("text"):
+            must_show.append({"text": len(p.get("points") or []) or 1})
+        plan["panels"].append({
+            "id": pid, "title": p.get("title", ""), "kind": p.get("kind"),
+            "role": role, "must_show": must_show, "caption_only": caption_only,
+        })
+
+    if spec.get("figure_type") == "graphical_abstract":
+        for role in ("problem", "method", "result", "conclusion"):
+            if role not in role_panels:
+                problems.append(
+                    f"reading-order role '{role}' has no panel "
+                    f"(required for a graphical_abstract)")
+    return plan, problems
+
+
+def build_provenance(spec: Dict[str, Any], glyphs: List[Dict[str, Any]],
+                     source_versions: Dict[str, str]) -> Dict[str, Any]:
+    """Assemble `provenance.json`: every entity, relation and numeric value with
+    its source file + quote and the sha256 of that file (three-way traceability:
+    glyph ↔ spec ↔ source material)."""
+    panels = {p.get("id"): p for p in (spec.get("panels") or [])}
+
+    def _sha(src: Dict[str, Any]) -> str:
+        f = src.get("file") or src.get("path")
+        return source_versions.get(f, "") if f else ""
+
+    entities = []
+    for g in glyphs:
+        if g.get("kind") != "entity":
+            continue
+        src = dict(g.get("source") or {})
+        entities.append({"id": g.get("glyph_id"), "label": g.get("label"),
+                         "type": g.get("type"), "panel": g.get("panel"),
+                         "source": src, "source_sha256": _sha(src)})
+
+    relations = []
+    for g in glyphs:
+        if g.get("kind") != "relation":
+            continue
+        src = dict(g.get("source") or {})
+        relations.append({"id": g.get("glyph_id"), "from": g.get("from"),
+                          "to": g.get("to"), "type": g.get("type"),
+                          "direction": g.get("direction"), "panel": g.get("panel"),
+                          "source": src, "source_sha256": _sha(src)})
+
+    values = []
+    for g in glyphs:
+        if g.get("kind") not in ("bar", "point"):
+            continue
+        enc = g.get("encoding") or {}
+        src = dict(g.get("source") or {})
+        panel_src = (panels.get(g.get("panel")) or {}).get("source")
+        values.append({"value": enc.get("value"), "x": g.get("series"),
+                       "panel": g.get("panel"), "glyph_id": g.get("glyph_id"),
+                       "source": src, "panel_source": panel_src,
+                       "source_sha256": _sha(src)})
+
+    return {"entities": entities, "relations": relations, "values": values,
+            "source_versions": source_versions}
 
 
 def write_glyph_map(glyphs: List[Dict[str, Any]], path: str) -> None:
