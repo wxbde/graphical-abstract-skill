@@ -1,5 +1,15 @@
 # 变更记录
 
+## v1.3.0 (2026-12-15)
+
+补「source-preserving edit」红线 + own16rubric 映射证据：
+
+- **修 edit_abstract 白名单 bug**：`entities`/`relations` 容器键此前在 FACT_FIELDS，
+  导致改一个实体的 label（合法视觉编辑）被整个回退。移除后视觉编辑生效、事实编辑
+  （type/direction/source.quote）仍被拒、增删实体由列表长度变化兜底。
+- **negative_controls_test 5→12 项**：新增编辑红线反例（视觉 label 应用 / type 回退 /
+  direction 回退 / 增实体回退）+ own16rubric 反例（16 点 → 11 机检 pass / 5 判定 review）。
+
 ## v1.2.0 (2026-12-15)
 
 补齐「可靠体验-异常处理 3 分」：题面列了 6 类异常（材料缺关键数值 / 实体歧义 /

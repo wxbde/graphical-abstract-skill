@@ -51,6 +51,11 @@ counterexample that fails locally (see `checklists/verification.md`).
 `exception_test.py` proves the six named failure classes (missing key value,
 entity ambiguity, text overflow, missing font, canvas overflow, export failure)
 degrade to a partial result with an explicit diagnosis, never a crash — 6/6.
+The `negative_controls_test.py` suite (12/12) also proves the **source-preserving
+edit red-line** — a visual edit (label) is applied while a factual edit
+(entity/relation type, direction, source quote) is reverted, and adding an entity
+is caught — and that the 16-point `own16rubric` maps its 11 machine-checkable
+points to a pass and its 5 judgement points to `review`.
 
 ## 5. Colour accessibility as a check, not a slogan
 

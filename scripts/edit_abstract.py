@@ -44,8 +44,11 @@ from run_case import _diff_specs, render_one  # noqa: E402
 FACT_FIELDS = {
     "source", "quote", "file", "ref", "type", "direction", "unit", "value",
     "rows", "data", "scale", "error", "significance", "points", "text",
-    "entities", "relations",
 }
+# Note: "entities"/"relations" are deliberately NOT in FACT_FIELDS — they are
+# container keys, and add/remove of an entity/relation is already caught by the
+# list-length change in _sanitize's list branch. Keeping them here would revert
+# a whole panel's entity list (including a legal label edit) before recursion.
 VISUAL_FIELDS = {
     "label", "color", "colour", "x", "y", "size", "width", "height", "shape",
     "group", "title", "kind", "layout", "style", "legend", "dpi", "figsize",

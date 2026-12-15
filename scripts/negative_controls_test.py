@@ -85,6 +85,68 @@ def main():
     if r5["status"] == "fail":
         failures.append("unreadable source should not false-fail, got fail")
 
+    # 6-9. source-preserving edit red-line: visual edit applied, fact edit reverted
+    import edit_abstract as ea
+    orig = {"figure_type": "graphical_abstract", "panels": [{
+        "id": "m", "kind": "diagram",
+        "entities": [{"id": "a", "label": "A", "type": "protein",
+                      "source": {"file": src, "quote": "EGFR activates RAS"}}],
+        "relations": [{"id": "r1", "from": "a", "to": "b", "type": "activation",
+                       "direction": "forward"}],
+    }]}
+
+    # 6. label change -> visual, applied (was over-blocked before the fix)
+    ed = json.loads(json.dumps(orig)); ed["panels"][0]["entities"][0]["label"] = "A2"
+    safe = ea._sanitize(ed, orig)
+    checks += 1
+    if safe["panels"][0]["entities"][0]["label"] != "A2":
+        failures.append("edit: visual label edit should be applied")
+
+    # 7. entity type change -> fact, reverted
+    ed = json.loads(json.dumps(orig)); ed["panels"][0]["entities"][0]["type"] = "molecule"
+    safe = ea._sanitize(ed, orig)
+    checks += 1
+    if safe["panels"][0]["entities"][0]["type"] != "protein":
+        failures.append("edit: entity type edit should be reverted")
+
+    # 8. relation direction change -> fact, reverted
+    ed = json.loads(json.dumps(orig)); ed["panels"][0]["relations"][0]["direction"] = "backward"
+    safe = ea._sanitize(ed, orig)
+    checks += 1
+    if safe["panels"][0]["relations"][0]["direction"] != "forward":
+        failures.append("edit: relation direction edit should be reverted")
+
+    # 9. add entity (list length change) -> fact, reverted
+    ed = json.loads(json.dumps(orig))
+    ed["panels"][0]["entities"].append({"id": "c", "label": "C", "type": "protein"})
+    safe = ea._sanitize(ed, orig)
+    checks += 1
+    if len(safe["panels"][0]["entities"]) != len(orig["panels"][0]["entities"]):
+        failures.append("edit: adding an entity should be reverted")
+
+    # 10-12. own16rubric: 16 points -> 11 machine-checkable (pass), 5 judgement (review)
+    import abstractlib as fl
+    rub_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                            "templates", "rubric16.json")
+    rub = fl.load_rubric(rub_path)
+    checks += 1
+    if len(rub) != 16:
+        failures.append("rubric: should have 16 points, got %d" % len(rub))
+    names = set()
+    for p in rub:
+        names.update(n.strip() for n in p.get("machine_check", "").split(",") if n.strip())
+    synthetic = [{"name": n, "status": "pass"} for n in sorted(names)]
+    verdicts = fl.apply_rubric(rub, synthetic)
+    vmap = {p["id"]: p.get("verdict") for p in verdicts}
+    machine = [p for p in rub if p.get("machine_check") and not p.get("judgement")]
+    checks += 1
+    if any(vmap[p["id"]] != "pass" for p in machine):
+        failures.append("rubric: machine-checkable points should map to pass")
+    judge = [p for p in rub if p.get("judgement")]
+    checks += 1
+    if any(vmap[p["id"]] != "review" for p in judge):
+        failures.append("rubric: judgement points should stay review")
+
     result = {"name": "negative_controls_test", "checks": checks,
               "passed": checks - len(failures), "failed": len(failures),
               "failures": failures}
