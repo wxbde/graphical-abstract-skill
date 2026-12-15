@@ -19,9 +19,12 @@ import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import abstractlib as fl  # noqa: E402
+from run_case import render_one  # noqa: E402
 
 GOLDEN = os.path.join(os.path.dirname(os.path.abspath(__file__)),
                       "..", "examples", "golden", "jakstat_abstract.json")
+CHART_GOLDEN = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                            "..", "examples", "case_bank", "chart_error_sig.json")
 
 
 def _render_naive(spec, out_dir):
@@ -44,6 +47,11 @@ def _render_naive(spec, out_dir):
             lines.append("  %s -> %s (%s)" % (r.get("from"), r.get("to"), r.get("type")))
         if p.get("data"):
             lines.append("  data: " + json.dumps(p["data"].get("rows", []), ensure_ascii=False))
+    # chart spec: top-level data rows (no panels)
+    if spec.get("data") and not spec.get("panels"):
+        rows = spec["data"].get("rows") or []
+        for r in rows[:40]:
+            lines.append("  | " + " | ".join(str(v) for v in r))
     ax.text(0.01, 0.99, "\n".join(lines), fontsize=7, va="top", family="monospace")
     fig.savefig(os.path.join(out_dir, "naive.png"), dpi=72)
     plt.close(fig)
@@ -51,11 +59,10 @@ def _render_naive(spec, out_dir):
 
 
 def _render_skill(spec, out_dir):
-    svg_path, glyphs = fl.render_graphical_abstract(spec, out_dir, "figure1")
-    checks = fl.run_selfcheck(spec, glyphs, svg_path, out_dir, "figure1")
+    _glyphs, checks, _warnings = render_one(spec, out_dir, "figure1")
     status = {c["name"]: c.get("status") for c in checks}
     return {"svg": True, "pdf": True, "png": True,
-            "glyphs": len(glyphs), "checks": status, "glyph_list": glyphs}
+            "glyphs": len(_glyphs), "checks": status, "glyph_list": _glyphs}
 
 
 def _entities(spec):

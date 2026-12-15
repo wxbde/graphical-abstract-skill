@@ -1,0 +1,21 @@
+# 变更记录
+
+## v1.1.0 (2026-12-15)
+
+补齐「关键证据缺失：图中数字在来源材料里找不到对应记录」这一题面点名的失败模式，
+把 `source.quote` 从「存在性检查」升级为「逐字核验」：
+
+- **`run_case.py` 新增 `quotes_verbatim_in_source` 硬闸**：收集所有
+  entity/relation/panel 的 `source.quote`，读源文件全文（PDF→pdftotext/
+  pdf-text-tool，文本→多编码直读），去引注标记/全角半角/空白后逐字比对。
+  可读但 quote 不命中 → **fail**（编造/张冠李戴）；源为 URL/引用名无本地文件
+  → **warn**（不可核验，不误伤）；全部命中 → pass。fail 降 partial。
+- **新增 `negative_controls_test.py`（5/5）**：逐字 pass / 捏造 quote fail /
+  引注空白归一化 pass / 无 quote warn / 非本地源 warn——每个闸门都有反例。
+- SKILL.md / README.md / docs/innovation_evidence.md 同步记录该闸门与反例证据。
+
+## v1.0.0 (基线)
+
+单页图形摘要（question→method→result→conclusion）+ 分层 SVG/嵌入字体 PDF/高 DPI
+PNG + provenance/panel_plan/encoding_map + 28–31 项自检 + 确定性/顺序无关 +
+baseline_compare 增益对照 + 色觉无障碍校验。

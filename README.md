@@ -29,15 +29,18 @@ layout, and layered SVG / embedded-font PDF / high-DPI PNG exports plus a
 
 1. **Traceability** — every entity, relation, bar and text point carries
    `source.file` + `source.quote` (or an explicit `inferred` marker); the glyph
-   map links each drawn element back to the material.
+   map links each drawn element back to the material. A **verbatim-source gate**
+   (`quotes_verbatim_in_source`) additionally checks each `source.quote` appears
+   verbatim (after stripping citation brackets / whitespace) in the referenced
+   source file — fabricated quotes fail, unreadable sources warn.
 2. **Determinism** — the same spec renders byte-identical PNG, SVG and PDF; the
    layout has a fixed hash salt and Agg backend.
 3. **Editability** — the SVG keeps text as `<text>`; edit the saved spec and
    re-run, never hand-edit the PNG. The `changes` field records the edit.
-4. **Real self-check** — 28–31 machine checks read the rendered SVG/PDF/PNG back
+4. **Real self-check** — 28–32 machine checks read the rendered SVG/PDF/PNG back
    (non-blank, font-embedded, labels present, arrows match types, data numbers
-   trace to source, scale bars rendered, no placeholders, no dangling edges,
-   no canvas overflow).
+   trace to source, quotes verbatim in source, scale bars rendered, no
+   placeholders, no dangling edges, no canvas overflow).
 
 ## Files
 

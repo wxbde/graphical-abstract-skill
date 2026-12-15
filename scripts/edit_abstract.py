@@ -35,7 +35,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import abstractlib as fl  # noqa: E402
-from run_case import _diff_specs  # noqa: E402
+from run_case import _diff_specs, render_one  # noqa: E402
 
 # leaf field names that classify a change as a *scientific fact* (reject) vs a
 # purely visual edit (accept). Classification looks at the leaf field, not the
@@ -137,9 +137,9 @@ def run(args: argparse.Namespace) -> Dict[str, Any]:
         render_spec = edited
         safe_path = None
 
-    fl.render_graphical_abstract(render_spec, str(out_dir), args.name)
-    checks = fl.run_selfcheck(render_spec, fl._GLYPHS,
-                              str(out_dir / f"{args.name}.svg"), str(out_dir), args.name)
+    # dispatch to the correct renderer (graphical_abstract / figure / chart),
+    # so chart edits get the same fact-change rejection as abstract edits
+    _glyphs, checks, _warnings = render_one(render_spec, str(out_dir), args.name)
     fails = [c["name"] for c in checks if c.get("status") == "fail"]
 
     report = {

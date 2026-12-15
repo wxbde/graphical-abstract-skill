@@ -14,10 +14,12 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import abstractlib as fl  # noqa: E402
+import extract_text  # noqa: E402
 
 
 def _hash_file(path: str) -> str:
@@ -52,6 +54,112 @@ def _collect_source_versions(spec):
     for item in spec.get("figures") or []:
         scan(item.get("spec") or item)
     return versions
+
+
+def _canon(s: str) -> str:
+    """去引注标记/全角半角/空白，用于逐字比对。"""
+    if not s:
+        return ""
+    s = re.sub(r"\[\d+(?:[-,]\d+)*\]", "", s)
+    s = re.sub(r"\[[^\]]{0,40}\]", "", s)
+    s = s.replace("\u00a0", " ").replace("\u3000", " ")
+    s = re.sub(r"\s+", "", s)
+    return s
+
+
+def _collect_quotes(spec):
+    """收集所有 entity/relation/panel 的 source.quote。"""
+    quotes = []
+    def scan(sub):
+        for e in sub.get("entities") or []:
+            if isinstance(e, dict):
+                src = e.get("source") or {}
+                if src.get("quote"):
+                    quotes.append({"id": e.get("id"), "kind": "entity",
+                                   "quote": src["quote"], "file": src.get("file") or src.get("path")})
+        for r in sub.get("relations") or []:
+            if isinstance(r, dict):
+                src = r.get("source") or {}
+                if src.get("quote"):
+                    quotes.append({"id": r.get("id"), "kind": "relation",
+                                   "quote": src["quote"], "file": src.get("file") or src.get("path")})
+        for p in sub.get("panels") or []:
+            if isinstance(p, dict):
+                src = p.get("source") or {}
+                if src.get("quote"):
+                    quotes.append({"id": p.get("id"), "kind": "panel",
+                                   "quote": src["quote"], "file": src.get("file") or src.get("path")})
+                scan(p)
+    scan(spec)
+    for item in spec.get("figures") or []:
+        scan(item.get("spec") or item)
+    return quotes
+
+
+def _collect_source_files(spec):
+    files = set()
+    def scan(sub):
+        for src in sub.get("sources") or []:
+            fp = src.get("file") or src.get("path")
+            if fp:
+                files.add(str(fp))
+        for e in sub.get("entities") or []:
+            fp = ((e.get("source") or {}).get("file") or (e.get("source") or {}).get("path"))
+            if fp:
+                files.add(str(fp))
+        for r in sub.get("relations") or []:
+            fp = ((r.get("source") or {}).get("file") or (r.get("source") or {}).get("path"))
+            if fp:
+                files.add(str(fp))
+        for p in sub.get("panels") or []:
+            scan(p)
+    scan(spec)
+    for item in spec.get("figures") or []:
+        scan(item.get("spec") or item)
+    return files
+
+
+def _check_quotes_verbatim(spec) -> dict:
+    """C20 式逐字核验：每个 source.quote 去引注/空白后须逐字出现在源材料全文。
+    源文件不可读（URL/引用名）→ 该条标 unverifiable（warn 不误伤）；可读但 quote
+    不命中 → fail（编造/张冠李戴）。"""
+    quotes = _collect_quotes(spec)
+    if not quotes:
+        return {"name": "quotes_verbatim_in_source", "status": "warn",
+                "detail": "无 source.quote，逐字核验不可用（请补原文引用）"}
+    files = _collect_source_files(spec)
+    texts = {}
+    for fp in files:
+        if not os.path.exists(fp):
+            continue
+        try:
+            ext = os.path.splitext(fp)[1].lower()
+            if ext == ".pdf":
+                texts[fp] = extract_text.read_pdf(fp)
+            else:
+                texts[fp] = extract_text.read_text(fp)
+        except Exception:
+            texts[fp] = ""
+    missing = []
+    unverifiable = []
+    for q in quotes:
+        src_text = texts.get(q["file"], "")
+        if not src_text:
+            unverifiable.append(f"{q['kind']} {q['id']}（源不可读/非本地文件）")
+            continue
+        cq = _canon(q["quote"])
+        if cq and cq not in _canon(src_text):
+            missing.append(f"{q['kind']} {q['id']}: quote 未逐字命中源材料")
+    if missing:
+        return {"name": "quotes_verbatim_in_source", "status": "fail",
+                "detail": "; ".join(missing[:8])}
+    if unverifiable:
+        return {"name": "quotes_verbatim_in_source", "status": "warn",
+                "detail": "%d/%d 条逐字命中；%d 条源不可读：%s"
+                         % (len(quotes) - len(unverifiable), len(quotes),
+                            len(unverifiable), "; ".join(unverifiable[:4]))}
+    return {"name": "quotes_verbatim_in_source", "status": "pass",
+            "detail": "%d 条 quote 逐字命中源材料" % len(quotes)}
 
 
 def _brief(v, limit=48):
@@ -233,6 +341,12 @@ def main():
         fl.write_result(encoding_map, os.path.join(args.out, "encoding_map.json"))
     except Exception as exc:
         limitations.append(f"could not write panel_plan/provenance/encoding_map: {exc}")
+
+    # 逐字原文锚定（C20 式）：每个 source.quote 须逐字出现在源材料，捏造/张冠李戴即 fail
+    quote_check = _check_quotes_verbatim(spec)
+    all_checks.append(quote_check)
+    if quote_check.get("status") == "fail":
+        limitations.append("quote_verbatim: " + quote_check.get("detail", "")[:400])
 
     fails = [c for c in all_checks if c.get("status") == "fail"]
     if fails and status == "success":

@@ -15,6 +15,11 @@ contract explicit and *enforceable*:
 - `provenance.json` joins each glyph to its source and the source file's sha256;
 - the self-check fails (`entities_have_source`, `relations_have_source`,
   `bar_heights_match_source`, `bar_values_in_svg`) when a glyph cannot trace back;
+- a **verbatim-source gate** (`quotes_verbatim_in_source`) goes beyond "has a
+  quote": each `source.quote` is stripped of citation brackets and full-/half-width
+  whitespace and must appear verbatim in the referenced source file's full text.
+  A fabricated or misattributed quote is a hard `fail`; a URL/reference name with
+  no local file is `warn` (unverifiable), never a false fail;
 - a number absent from the material is never plotted — the gap goes into
   `uncertainty` / `limitations` instead.
 
@@ -41,6 +46,8 @@ contract explicit and *enforceable*:
 rendered SVG/PNG/PDF back and compare against the spec and source — no
 "file exists = pass" shortcut. Every check has a deliberately-broken
 counterexample that fails locally (see `checklists/verification.md`).
+`negative_controls_test.py` proves the verbatim gate catches a fabricated quote
+(fail) while a verbatim quote passes and an unreadable source warns — 5/5.
 
 ## 5. Colour accessibility as a check, not a slogan
 

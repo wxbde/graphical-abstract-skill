@@ -78,8 +78,14 @@ SVG rather than a flat bitmap.
    one-way arrowhead), an unknown or miscased entity/relation `type`, an
    uninherited `source`, a placeholder label — and lists each fix in `result.json`
    under `auto_repairs`. It never invents a fact (a quote, a label, a scale value,
-   a number). Only a remaining `fail` is a real defect (dangling edge, blank
-   preview, value/source mismatch) — fix the spec and re-run. The exact spec is
+   a number). The driver also runs a **verbatim-source gate** (`quotes_verbatim_in_source`):
+   every `source.quote` is stripped of citation brackets / full-/half-width
+   whitespace and must appear verbatim in the referenced source file's full text.
+   A fabricated or misattributed quote is a hard `fail` (downgrades to `partial`);
+   a source that is a URL/reference name with no local file is reported as `warn`
+   (unverifiable), never a false fail. Only a remaining `fail` is a real defect
+   (dangling edge, blank preview, value/source mismatch, fabricated quote) — fix
+   the spec and re-run. The exact spec is
    saved as `figure1_spec.json` for verbatim re-runs. `references/extraction-example.md`
    has the ten most common mistakes and their fixes.
 
