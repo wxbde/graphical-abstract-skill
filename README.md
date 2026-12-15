@@ -41,6 +41,10 @@ layout, and layered SVG / embedded-font PDF / high-DPI PNG exports plus a
    (non-blank, font-embedded, labels present, arrows match types, data numbers
    trace to source, quotes verbatim in source, scale bars rendered, no
    placeholders, no dangling edges, no canvas overflow).
+5. **Honest failure handling** — the six named failure classes (missing key value,
+   entity ambiguity, text overflow, missing font, canvas overflow, export failure)
+   degrade to a partial result with an explicit diagnosis, never a crash or a fake
+   success (`exception_test.py` 6/6; `negative_controls_test.py` 5/5).
 
 ## Files
 

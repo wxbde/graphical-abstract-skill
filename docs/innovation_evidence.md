@@ -48,6 +48,9 @@ rendered SVG/PNG/PDF back and compare against the spec and source — no
 counterexample that fails locally (see `checklists/verification.md`).
 `negative_controls_test.py` proves the verbatim gate catches a fabricated quote
 (fail) while a verbatim quote passes and an unreadable source warns — 5/5.
+`exception_test.py` proves the six named failure classes (missing key value,
+entity ambiguity, text overflow, missing font, canvas overflow, export failure)
+degrade to a partial result with an explicit diagnosis, never a crash — 6/6.
 
 ## 5. Colour accessibility as a check, not a slogan
 
